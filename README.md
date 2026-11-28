@@ -1,0 +1,158 @@
+# PairPlay 💜 — Two hearts, one playground
+
+A private web playground for couples — long-distance or on the same couch. Answer questions, play games, complete challenges, trade love notes and keep a shared photo timeline. Web only (React + Vite + Tailwind + Supabase), deployable to Vercel or Netlify.
+
+- **Long-distance mode** — two accounts, two devices, one live room. Synchronized questions, hidden answers until reveal, turns, timers, reactions, presence, reconnection.
+- **Together mode** — pass-the-phone on one device, no second account needed.
+- **10 games** — Who Knows Who Better?, Would You Rather?, Truth or Dare, Couple Trivia, Memory Lane, This or That, Deep Talk, Couple Challenges, Guess My Answer, Love Language Quiz.
+- **Couple space** — daily question, love notes, memories (private photos), calendar & reminders, streak (a missed day never punishes), badges, friendly scoreboard.
+- **Admin panel** — manage games, categories, questions, challenges, daily questions, reports.
+
+---
+
+## 1. What you must provide (credentials)
+
+PairPlay needs a **Supabase** project. Without credentials the app **does not pretend to work** — public pages render and everything else shows a "Backend not connected" screen.
+
+| Value | Where | Notes |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Supabase → Project Settings → API | `https://<ref>.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | same | The *anon/publishable* key. Public by design; RLS protects the data. **Never** use the `service_role` key in the frontend. |
+| `VITE_SITE_URL` (optional) | your deployed URL | Used for invitation links and auth redirects. Defaults to `window.location.origin`. |
+| Google OAuth client (optional) | Google Cloud Console | Only if you want "Continue with Google". |
+
+```bash
+cp .env.example .env      # then fill the two Supabase values
+npm install
+npm run dev               # http://localhost:5173
+```
+
+## 2. Supabase setup (one time)
+
+> **Sharing a project with other apps? That's supported.** PairPlay installs into its **own schema, `pairplay`** (plus `pairplay_private`), and its storage buckets are `pairplay-memories` / `pairplay-avatars`. It creates **nothing** in `public`, never revokes or changes grants/policies/triggers on your existing tables, and never overwrites an existing bucket. A test (`tests/db/isolation.test.js`) installs it next to a `public` schema with clashing table names (`profiles`, `notifications`, `games`) and asserts that nothing there changes.
+>
+> Two things are inherently shared and worth knowing:
+> - **`auth.users`** — PairPlay adds one trigger (`pairplay_on_auth_user_created`) so every *new* sign-up (from any of your apps) also gets a PairPlay profile row, and the migration back-fills a profile for every *existing* user. These are harmless extra rows in `pairplay.profiles`. Auth settings (providers, redirect URLs, email templates) apply to the whole project.
+> - **Realtime publication** — PairPlay's tables are added to `supabase_realtime`; yours are not touched.
+
+1. **Create a project** (or use your existing one) at supabase.com. If it holds production data, take a backup / try it on a branch first.
+2. **Run the SQL** in order (SQL Editor, or `supabase db push`): `supabase/migrations/20240101000001_core.sql` → … → `…000007_storage_realtime_grants.sql`, then `supabase/seed.sql`.
+   > Files with the same timestamp prefix as your existing migrations can conflict in the CLI migration history. If you already use `supabase db push`, rename these files with timestamps newer than your latest migration.
+3. **Expose the schema** *(required)*: Dashboard → **Project Settings → API → Exposed schemas** → add **`pairplay`** (keep `public`). Without this the API returns "schema must be one of…". With the CLI, add it to `[api] schemas` in `supabase/config.toml`.
+4. **Auth → Providers**: Email is on by default. Enabling **Confirm email** is recommended (the app has a verify-email screen and resend). For Google: enable the provider and paste your client ID/secret.
+5. **Auth → URL Configuration**: set *Site URL* and add `http://localhost:5173/**` plus your production URL to *Redirect URLs* (email links, password reset and Google need them). If another app already uses these settings, just *add* PairPlay's URLs.
+6. **Realtime**: leave enabled. PairPlay uses *private* channels (`room:<id>`, `couple:<id>`) authorised by RLS on `realtime.messages` (policies `pairplay_realtime_*`, created by migration 7). The game still works through polling if the socket is blocked.
+7. **Make yourself an admin** (roles can only be set with SQL / service role, never from the app):
+   ```sql
+   update pairplay.profiles set role = 'admin' where id = (select id from auth.users where email = 'you@example.com');
+   ```
+8. **Account deletion** (optional but recommended): deploy the Edge Function that keeps the service role server-side:
+   ```bash
+   supabase functions deploy delete-account
+   ```
+   It deletes the user from `auth.users` — which is **shared with your other apps**. Remove or gate this function if users of your other app must not be able to delete their whole account from PairPlay.
+
+## 3. Deploy
+
+`vercel.json`, `netlify.toml` and `public/_redirects` already provide the SPA fallback, long-term asset caching and security headers.
+
+- **Vercel**: import the repo → framework *Vite* → add the env vars → deploy.
+- **Netlify**: build `npm run build`, publish `dist`, add the env vars.
+
+Add the production URL to Supabase *Redirect URLs* (step 2.4).
+
+---
+
+## 4. How multiplayer works (the important part)
+
+**PostgreSQL is the single source of truth.** The browser never writes game tables and never computes scores.
+
+```
+ Browser A ─┐                                   ┌─ Browser B
+            │  RPC (submit_answer, advance…)    │
+            ▼                                   ▼
+      ┌──────────── Supabase / PostgreSQL ────────────┐
+      │ SECURITY DEFINER functions:                    │
+      │  • identify caller from the JWT                │
+      │  • check room membership / seat / turn         │
+      │  • lock the room row (FOR UPDATE)              │
+      │  • validate input & state transition           │
+      │  • compute scores                              │
+      └───────────────┬────────────────────────────────┘
+                      │ Realtime: postgres_changes + presence + broadcast
+                      ▼
+        clients re-fetch the authoritative snapshot (get_room_state)
+```
+
+- **Engines** (`games.engine`): `match_choice`, `trivia`, `guess_subject`, `compare_judge`, `open_share`, `truth_dare`, `profile_quiz`. Content is database-driven.
+- **Hidden answers**: other players' answers are excluded from `get_room_state` and blocked by RLS until the round is revealed (profile quizzes hold everything back until the end). Correct trivia answers live in a separate table clients can't read.
+- **Duplicates / races**: `unique(round_id, player_id)`, idempotent RPCs (`already_answered`, `advance_round(from_round_no)` is a no-op for the second caller), per-room row locks.
+- **Timeouts & abandonment**: `deadline_at` per round; any client may call `resolve_timeout` once it passes. Rooms expire after 3 h of inactivity.
+- **Reconnection**: reopen the room link → `join_room` is idempotent → snapshot restores the state. The client polls while the socket is down and re-syncs on focus / network return.
+- **Together mode** uses the *same* engine: the guest seat is a player row controlled by the host's account.
+- **Skipping is always free** (`skip_round`, Truth/Dare skip): no points lost, answers stay hidden.
+- **Rate limiting**: invitation guesses, room creation/joins and love notes are rate-limited in SQL.
+
+## 5. Security & privacy summary
+
+- Row Level Security on every table (all in the isolated `pairplay` schema); least-privilege grants (clients can't `INSERT/UPDATE` game, score, couple-membership or notification tables; profile updates are limited to name/avatar/bio so **`role` can't be escalated**).
+- Couple data (notes, memories, answers, events) is readable only by active members. Daily answers reveal only once *you* have also answered. Unlinking archives shared data out of reach — or erases it on request (photos included).
+- Invitation codes: 8 unambiguous characters from a CSPRNG, single use, 48 h expiry, revocable, rate-limited, joiner must confirm.
+- The `pairplay-memories` bucket is private (signed URLs, 8 MB, images only). `pairplay-avatars` is public-read — documented in the Privacy Policy.
+- Internal functions live in an unexposed schema (`pairplay_private`); the service-only `admin_prepare_account_deletion` is callable only by `service_role`.
+- No secrets in the frontend. Admin routes are hidden *and* enforced by RLS.
+
+## 6. Testing
+
+```bash
+npm test            # 103 tests: database (RLS + engine, real Postgres via PGlite) + unit
+npm run test:db     # only the database tests
+npm run test:e2e    # 19 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
+```
+
+- **Database tests** (`tests/db`) run the *real migrations and seed* on PGlite (Postgres compiled to WASM) with the real `authenticated`/`anon` roles and RLS: pairing, invitation expiry/rate-limits, cross-couple isolation, privilege escalation attempts, every game engine end-to-end, hidden answers, duplicates, timeouts, Together mode, streaks, milestones, reminders, storage policies.
+- **E2E** (`tests/e2e`) builds the real app and drives it in Chrome with **two isolated browser sessions** (separate "devices") through the real UI. Supabase HTTP calls are intercepted and answered by the *real SQL functions* in PGlite under the caller's identity — so the game logic and RLS being exercised are the production ones. Screenshots land in `tests/e2e/screenshots/`.
+
+Coverage of the 15 required scenarios: register/login redirect guard, couple creation, invitation join, shared room, synchronized questions, private answers, correct scores, room authorization, reconnect, Together mode without a 2nd account, private memories, cross-couple isolation, mobile + desktop (390 px / 1280 px, no horizontal scroll), expired invitations, duplicate answers — each is asserted in the DB and/or e2e suites.
+
+### ⚠️ What has *not* been verified here (be honest with yourself before launch)
+
+- **Against a live Supabase project**: the real Realtime websocket (postgres_changes / presence / broadcast, private-channel authorization), Supabase Auth flows (email verification, password-reset emails, **Google OAuth**), Storage uploads, and the `delete-account` Edge Function. The code follows the documented APIs and the e2e harness proves the polling fallback, but you should smoke-test these once on a real project (two browsers, two accounts).
+- **Browsers**: tested in Chrome only. Firefox, Safari (iOS) and Edge are not tested, though no browser-specific APIs are used beyond standard ones (Web Audio, Clipboard with fallback, Web Share when available).
+- PGlite is single-connection, so true parallel `FOR UPDATE` contention is covered by design, not by a parallel test.
+- Privacy Policy / Terms are plain-language templates; have them reviewed for your jurisdiction.
+
+## 7. Design notes
+
+- Palette tokens live in `tailwind.config.js`. Two small, deliberate WCAG adjustments: secondary text `#77738B` → `#6F6B84` (4.28:1 → 4.80:1 on the page background), and gradients behind white text start at Purple-600 / end at Pink-600 so contrast stays ≥ 4.5:1. The brand Purple `#8B5CF6` and Soft Pink `#F472B6` remain the accent colors.
+- Accessibility: skip link, labelled controls, visible focus, ARIA tabs/dialog/menu/radiogroup, `aria-live` status messages, `prefers-reduced-motion` honored (CSS + Framer Motion), keyboard-operable dialogs with focus trap.
+- Performance: route-level code splitting, vendor chunks, lazy images.
+- PWA: a web manifest is included (installable shell). No service worker, to avoid stale-cache surprises; add one if you want offline support.
+- Streak: gaps of **one** missed day are forgiven; losing a run only resets "current", never "best".
+- Days are UTC so both partners share the same "today".
+- Deleting your account removes your data; if you *created* the couple space, its shared content is deleted with it (privacy-first erasure).
+
+## 8. Project structure
+
+```
+src/
+  components/{common,layout,dashboard,games,multiplayer,couple,forms}
+  pages/{public,auth,dashboard,games,challenges,memories,notes,calendar,profile,admin}
+  contexts/   Auth · Couple (pairing + presence) · Notifications · Settings · Toast
+  hooks/      useRoom (realtime sync) · useAsync · useFavorites …
+  services/   supabase · auth · games · multiplayer · couples · storage · admin
+  utils/      validation (Zod) · scoring · codes · dates · sound (Web Audio) · confetti …
+  routes/ data/ styles/ assets/
+supabase/
+  migrations/ (7 files)   seed.sql   functions/delete-account
+tests/{db,unit,e2e}
+```
+
+## 9. Useful commands
+
+| | |
+|---|---|
+| `npm run dev` | dev server |
+| `npm run build` / `npm run preview` | production build / preview |
+| `npm test` | database + unit tests |
+| `npm run test:e2e` | browser end-to-end tests |

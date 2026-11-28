@@ -1,0 +1,240 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Clock, Globe2, Heart, Lock, Play, Smartphone, Users } from 'lucide-react'
+import GameArt from '@/components/games/GameArt'
+import CustomQuestions from '@/components/games/CustomQuestions'
+import Button from '@/components/common/Button'
+import Input, { Select } from '@/components/common/Input'
+import { Badge, Card, ErrorState, Skeleton } from '@/components/common/Display'
+import { useAsync } from '@/hooks/useAsync'
+import { useDocumentTitle } from '@/hooks/useMisc'
+import { useFavorites } from '@/hooks/useFavorites'
+import { useCouple } from '@/contexts/CoupleContext'
+import { useToast } from '@/contexts/ToastContext'
+import { getGame, listQuestionCategories } from '@/services/games/gameService'
+import { createRoom } from '@/services/multiplayer/roomService'
+import { friendlyError } from '@/utils/errors'
+import { cn } from '@/utils/cn'
+import { shownName } from '@/contexts/AuthContext'
+
+const ROUNDS = [5, 8, 10, 12, 15, 20]
+const TIMERS = [
+  { value: '0', label: 'No timer' },
+  { value: '15', label: '15 seconds' },
+  { value: '20', label: '20 seconds' },
+  { value: '30', label: '30 seconds' },
+  { value: '45', label: '45 seconds' },
+  { value: '60', label: '60 seconds' },
+]
+const CUSTOM_ENGINES = ['guess_subject', 'compare_judge', 'truth_dare', 'open_share']
+const NO_TIMER_ENGINES = ['truth_dare', 'open_share', 'profile_quiz', 'compare_judge']
+
+const titleCase = (s) => s.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+
+function ModeCard({ active, disabled, icon: Icon, title, text, onClick, note }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'flex w-full flex-col items-start gap-1 rounded-3xl border-2 p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60',
+        active ? 'border-primary-600 bg-primary-50 shadow-soft' : 'border-primary-100 bg-white hover:border-primary-300',
+      )}
+    >
+      <span className={cn('flex h-10 w-10 items-center justify-center rounded-2xl', active ? 'bg-primary-600 text-white' : 'bg-primary-100 text-primary-700')}>
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <span className="mt-1 font-extrabold">{title}</span>
+      <span className="text-sm text-ink-soft">{text}</span>
+      {note && <span className="text-xs font-bold text-warning-deep">{note}</span>}
+    </button>
+  )
+}
+
+export default function GameDetails() {
+  const { slug } = useParams()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { isConnected, partner, partnerOnline } = useCouple()
+  const favorites = useFavorites()
+
+  const game = useAsync(() => getGame(slug), [slug])
+  const g = game.data
+  useDocumentTitle(g?.title)
+  const cats = useAsync(() => listQuestionCategories(g.id), [g?.id], { enabled: Boolean(g) && !['challenges'].includes(g.engine) })
+
+  const supportsLdr = g?.supported_modes?.includes('ldr')
+  const supportsTogether = g?.supported_modes?.includes('together')
+  const [pickedMode, setMode] = useState(null)
+  const [rounds, setRounds] = useState('')
+  const [timer, setTimer] = useState('')
+  const [category, setCategory] = useState('all')
+  const [difficulty, setDifficulty] = useState('all')
+  const [guestName, setGuestName] = useState('')
+  const [creating, setCreating] = useState(false)
+
+  useEffect(() => {
+    if (!g) return
+    setRounds(String(g.default_rounds))
+    setTimer(String(g.timer_seconds ?? 0))
+  }, [g])
+  useEffect(() => {
+    if (partner && !guestName) setGuestName(shownName(partner))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partner])
+
+  // Default to long-distance when the couple is connected; derived at render so it can't race the data loading.
+  const mode = pickedMode ?? (isConnected && supportsLdr ? 'ldr' : supportsTogether ? 'together' : null)
+
+  const roundOptions = useMemo(() => [...new Set([...ROUNDS, Number(g?.default_rounds) || 10])].sort((a, b) => a - b), [g])
+
+  if (game.loading) return <Skeleton className="h-96 w-full rounded-4xl" />
+  if (game.error) return <ErrorState message={friendlyError(game.error)} onRetry={game.reload} />
+  if (!g)
+    return (
+      <ErrorState title="Game not found" message="This game may have been retired." onRetry={() => navigate('/games')} />
+    )
+
+  const isChallenges = g.engine === 'challenges'
+  const instructions = g.instructions.split('\n').filter(Boolean)
+
+  const start = async () => {
+    setCreating(true)
+    try {
+      const settings = { rounds: Number(rounds) }
+      if (!NO_TIMER_ENGINES.includes(g.engine)) settings.timer = Number(timer)
+      if (category !== 'all') settings.category = category
+      if (g.engine === 'truth_dare' && difficulty !== 'all') settings.difficulty = difficulty
+      const { code } = await createRoom({ gameId: g.id, mode, settings, guestName: mode === 'together' ? guestName.trim() || null : null })
+      navigate(`/room/${code}`)
+    } catch (e) {
+      toast.error(friendlyError(e))
+      setCreating(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Link to="/games" className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-soft hover:text-primary-700">
+        <ArrowLeft className="h-4 w-4" aria-hidden /> All games
+      </Link>
+
+      <div className="overflow-hidden rounded-4xl border border-primary-100 bg-white shadow-soft">
+        <div className="relative h-44 sm:h-56">
+          <GameArt game={g} emojiClass="text-8xl" />
+          <button
+            onClick={() => favorites.toggle(g.id)}
+            aria-pressed={favorites.isFavorite(g.id)}
+            aria-label={favorites.isFavorite(g.id) ? 'Remove from favorites' : 'Add to favorites'}
+            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-blush-500 shadow-soft hover:scale-105"
+          >
+            <Heart className={cn('h-5 w-5', favorites.isFavorite(g.id) && 'fill-blush-500')} />
+          </button>
+        </div>
+        <div className="p-5 sm:p-8">
+          <div className="flex flex-wrap items-center gap-2">
+            {g.category && <Badge>{g.category.icon} {g.category.name}</Badge>}
+            <Badge tone={g.difficulty === 'easy' ? 'green' : g.difficulty === 'medium' ? 'amber' : 'pink'}>{g.difficulty}</Badge>
+            <Badge tone="gray" icon={Users}>{g.min_players === g.max_players ? g.max_players : `${g.min_players}–${g.max_players}`} players</Badge>
+            <Badge tone="gray" icon={Clock}>~{g.duration_minutes} min</Badge>
+          </div>
+          <h1 className="mt-3 text-3xl sm:text-4xl">{g.title}</h1>
+          <p className="mt-2 max-w-2xl text-lg text-ink-soft">{g.description}</p>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-5">
+        <div className="space-y-6 lg:col-span-3">
+          <Card>
+            <h2 className="text-xl">How to play</h2>
+            <ol className="mt-3 space-y-2 text-ink-soft">
+              {instructions.map((line, i) => (
+                <li key={i} className="leading-relaxed">{line}</li>
+              ))}
+            </ol>
+            <p className="mt-4 rounded-2xl bg-soft-gradient p-3 text-sm font-semibold text-primary-800">💬 Skip any question or dare at any time. No penalty, ever.</p>
+          </Card>
+
+          {CUSTOM_ENGINES.includes(g.engine) && <CustomQuestions game={g} />}
+        </div>
+
+        <div className="lg:col-span-2">
+          <Card className="space-y-5 lg:sticky lg:top-24">
+            {isChallenges ? (
+              <>
+                <h2 className="text-xl">Ready?</h2>
+                <p className="text-sm text-ink-soft">Challenges live on their own board, with daily and weekly missions you can complete together or apart.</p>
+                <Button as={Link} to={g.route || '/challenges'} size="lg" variant="love" full icon={Play}>
+                  Open challenges
+                </Button>
+              </>
+            ) : (
+              <>
+                <h2 className="text-xl">Set up your game</h2>
+                <div role="radiogroup" aria-label="Playing mode" className="grid gap-3">
+                  {supportsLdr && (
+                    <ModeCard
+                      icon={Globe2}
+                      title="Long-distance"
+                      text="Two devices, one live room. Share a link."
+                      active={mode === 'ldr'}
+                      disabled={!isConnected}
+                      note={!isConnected ? 'Connect with your partner to unlock' : partnerOnline ? '🟢 Partner is online' : 'Partner is offline right now'}
+                      onClick={() => setMode('ldr')}
+                    />
+                  )}
+                  {supportsTogether && (
+                    <ModeCard icon={Smartphone} title="Together" text="One device, pass the phone. No second account needed." active={mode === 'together'} onClick={() => setMode('together')} />
+                  )}
+                </div>
+                {!isConnected && (
+                  <p className="flex items-start gap-2 text-sm text-ink-soft">
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    <span>
+                      <Link to="/pair" className="font-bold text-primary-700 underline">Pair up</Link> to play across two devices.
+                    </span>
+                  </p>
+                )}
+
+                {mode === 'together' && <Input label="Second player's name" value={guestName} onChange={(e) => setGuestName(e.target.value)} maxLength={40} placeholder="Partner" hint="Shown on the scoreboard. No account needed." />}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <Select label={g.engine === 'truth_dare' ? 'Turns' : 'Rounds'} value={rounds} onChange={(e) => setRounds(e.target.value)} options={roundOptions.map((n) => ({ value: String(n), label: String(n) }))} />
+                  {!NO_TIMER_ENGINES.includes(g.engine) && <Select label="Timer" value={timer} onChange={(e) => setTimer(e.target.value)} options={TIMERS} />}
+                </div>
+                {g.engine !== 'profile_quiz' && cats.data?.length > 1 && (
+                  <Select
+                    label="Topic"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    options={[{ value: 'all', label: 'Everything' }, ...cats.data.map((c) => ({ value: c, label: titleCase(c) }))]}
+                  />
+                )}
+                {g.engine === 'truth_dare' && (
+                  <Select
+                    label="Spice level"
+                    value={difficulty}
+                    onChange={(e) => setDifficulty(e.target.value)}
+                    options={[
+                      { value: 'all', label: 'Mixed' },
+                      { value: 'easy', label: 'Easy & sweet' },
+                      { value: 'medium', label: 'A little bolder' },
+                      { value: 'spicy', label: 'Flirty' },
+                    ]}
+                  />
+                )}
+
+                <Button size="lg" variant="love" full icon={Play} loading={creating} disabled={!mode || (mode === 'ldr' && !isConnected)} onClick={start}>
+                  {mode === 'ldr' ? 'Create room & invite' : 'Start game'}
+                </Button>
+              </>
+            )}
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}

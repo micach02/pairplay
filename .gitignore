@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+.env.*.local
+*.log
+.vercel
+.netlify
+supabase/.temp
+supabase/.branches
+dist-e2e
+tests/e2e/screenshots

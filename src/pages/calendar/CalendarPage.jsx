@@ -1,0 +1,238 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { CalendarHeart, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import RequireCouple from '@/components/couple/RequireCouple'
+import Button from '@/components/common/Button'
+import Input, { Select, Textarea } from '@/components/common/Input'
+import { Badge, Card, EmptyState, PageHeader, Skeleton } from '@/components/common/Display'
+import Modal, { ConfirmDialog } from '@/components/common/Modal'
+import { useAuth } from '@/contexts/AuthContext'
+import { useCouple } from '@/contexts/CoupleContext'
+import { useToast } from '@/contexts/ToastContext'
+import { useAsync } from '@/hooks/useAsync'
+import { useDocumentTitle } from '@/hooks/useMisc'
+import { deleteEvent, fetchEvents, saveEvent } from '@/services/couples/activityService'
+import { monthGrid, occurrencesInMonth } from '@/utils/calendar'
+import { dayjs, daysUntil, isoDate, nextOccurrence } from '@/utils/dates'
+import { relativeDay } from '@/utils/milestones'
+import { eventSchema } from '@/utils/validation'
+import { friendlyError } from '@/utils/errors'
+import { cn } from '@/utils/cn'
+
+const KIND = {
+  anniversary: { icon: '💍', label: 'Anniversary', dot: 'bg-blush-500' },
+  birthday: { icon: '🎂', label: 'Birthday', dot: 'bg-warning' },
+  special: { icon: '✨', label: 'Special occasion', dot: 'bg-primary-500' },
+  custom: { icon: '📌', label: 'Custom', dot: 'bg-success' },
+}
+
+function EventModal({ open, onClose, initial, onSaved, coupleId, userId }) {
+  const toast = useToast()
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(eventSchema),
+    values: {
+      title: initial?.title ?? '',
+      kind: initial?.kind ?? 'custom',
+      event_date: initial?.event_date ?? isoDate(),
+      repeats_yearly: initial?.repeats_yearly ?? false,
+      reminder_days_before: initial?.reminder_days_before ?? 1,
+      notes: initial?.notes ?? '',
+    },
+  })
+  const submit = async (v) => {
+    try {
+      await saveEvent(coupleId, userId, { ...v, id: initial?.id })
+      toast.success(initial?.id ? 'Event updated.' : 'Event added.')
+      onSaved()
+      onClose()
+    } catch (e) {
+      toast.error(friendlyError(e))
+    }
+  }
+  return (
+    <Modal open={open} onClose={onClose} title={initial?.id ? 'Edit event' : 'Add an event'}>
+      <form onSubmit={handleSubmit(submit)} className="space-y-3" noValidate>
+        <Input label="Title" placeholder="Our first date anniversary" error={errors.title?.message} {...register('title')} />
+        <div className="grid grid-cols-2 gap-3">
+          <Select label="Type" options={Object.entries(KIND).map(([value, k]) => ({ value, label: `${k.icon} ${k.label}` }))} {...register('kind')} />
+          <Input label="Date" type="date" error={errors.event_date?.message} {...register('event_date')} />
+        </div>
+        <Select label="Remind me" options={[{ value: 0, label: 'On the day' }, { value: 1, label: '1 day before' }, { value: 3, label: '3 days before' }, { value: 7, label: '1 week before' }, { value: 14, label: '2 weeks before' }]} {...register('reminder_days_before')} />
+        <label className="flex cursor-pointer items-center gap-3 text-sm font-bold">
+          <input type="checkbox" className="h-5 w-5 rounded border-primary-300 text-primary-600 focus:ring-primary-300" {...register('repeats_yearly')} />
+          Repeats every year
+        </label>
+        <Textarea label="Notes (optional)" rows={2} maxLength={500} {...register('notes')} />
+        <Button type="submit" variant="love" full loading={isSubmitting}>Save event</Button>
+      </form>
+    </Modal>
+  )
+}
+
+function CalendarContent() {
+  useDocumentTitle('Calendar')
+  const { user } = useAuth()
+  const { couple } = useCouple()
+  const toast = useToast()
+  const events = useAsync(() => fetchEvents(couple.id), [couple.id])
+  const [month, setMonth] = useState(dayjs().startOf('month'))
+  const [selected, setSelected] = useState(dayjs())
+  const [editing, setEditing] = useState(null)
+  const [toDelete, setToDelete] = useState(null)
+
+  const occ = useMemo(() => occurrencesInMonth(events.data ?? [], couple.anniversary, month), [events.data, couple.anniversary, month])
+  const byDay = useMemo(() => {
+    const m = new Map()
+    occ.forEach((o) => m.set(o.date.format('YYYY-MM-DD'), [...(m.get(o.date.format('YYYY-MM-DD')) ?? []), o]))
+    return m
+  }, [occ])
+  const grid = monthGrid(month)
+  const selectedItems = byDay.get(selected.format('YYYY-MM-DD')) ?? []
+
+  const upcoming = useMemo(() => {
+    const all = [...(events.data ?? [])]
+    if (couple.anniversary) all.push({ id: 'anniversary', title: 'Our anniversary 💍', kind: 'anniversary', event_date: couple.anniversary, repeats_yearly: true, synthetic: true })
+    return all
+      .map((e) => ({ ...e, next: nextOccurrence(e.event_date, e.repeats_yearly) }))
+      .map((e) => ({ ...e, left: daysUntil(e.next) }))
+      .filter((e) => e.left >= 0)
+      .sort((a, b) => a.left - b.left)
+      .slice(0, 6)
+  }, [events.data, couple.anniversary])
+
+  return (
+    <div className="space-y-6">
+      <PageHeader icon={CalendarHeart} title="Our calendar" subtitle="Anniversaries, birthdays and the dates you don't want to forget." actions={<Button variant="love" icon={Plus} onClick={() => setEditing({})}>Add event</Button>} />
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-xl" aria-live="polite">{month.format('MMMM YYYY')}</h2>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="sm" onClick={() => { setMonth(dayjs().startOf('month')); setSelected(dayjs()) }}>Today</Button>
+              <button aria-label="Previous month" onClick={() => setMonth((m) => m.subtract(1, 'month'))} className="rounded-xl p-2 hover:bg-primary-50"><ChevronLeft className="h-5 w-5" /></button>
+              <button aria-label="Next month" onClick={() => setMonth((m) => m.add(1, 'month'))} className="rounded-xl p-2 hover:bg-primary-50"><ChevronRight className="h-5 w-5" /></button>
+            </div>
+          </div>
+          {events.loading ? (
+            <Skeleton className="h-80 w-full" />
+          ) : (
+            <div role="grid" aria-label={month.format('MMMM YYYY')}>
+              <div role="row" className="mb-1 grid grid-cols-7 text-center text-xs font-extrabold text-ink-soft">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <div key={d} role="columnheader" className="py-1">{d}</div>)}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {grid.map((d) => {
+                  const key = d.format('YYYY-MM-DD')
+                  const items = byDay.get(key) ?? []
+                  const inMonth = d.month() === month.month()
+                  const isToday = d.isSame(dayjs(), 'day')
+                  const isSel = d.isSame(selected, 'day')
+                  return (
+                    <button
+                      key={key}
+                      role="gridcell"
+                      aria-selected={isSel}
+                      aria-label={`${d.format('dddd, MMMM D')}${items.length ? `, ${items.length} event${items.length > 1 ? 's' : ''}` : ''}`}
+                      onClick={() => setSelected(d)}
+                      className={cn(
+                        'flex aspect-square min-h-11 flex-col items-center justify-start gap-0.5 rounded-xl p-1 text-sm font-bold transition-colors',
+                        inMonth ? 'text-ink' : 'text-ink-soft/50',
+                        isSel ? 'bg-primary-600 !text-white' : isToday ? 'bg-primary-100' : 'hover:bg-primary-50',
+                      )}
+                    >
+                      {d.date()}
+                      <span className="flex gap-0.5">
+                        {items.slice(0, 3).map((o) => <span key={o.key} className={cn('h-1.5 w-1.5 rounded-full', isSel ? 'bg-white' : KIND[o.kind].dot)} />)}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-5 border-t border-primary-100 pt-4">
+            <h3 className="text-base">{selected.format('dddd, MMMM D')}</h3>
+            {selectedItems.length ? (
+              <ul className="mt-2 space-y-2">
+                {selectedItems.map((o) => (
+                  <li key={o.key} className="flex items-center gap-3 rounded-2xl bg-canvas p-3">
+                    <span className="text-2xl" aria-hidden>{KIND[o.kind].icon}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-extrabold">{o.title}</p>
+                      <p className="text-xs font-semibold text-ink-soft">{KIND[o.kind].label}{o.repeats_yearly ? ' · yearly' : ''}{o.notes ? ` · ${o.notes}` : ''}</p>
+                    </div>
+                    {o.synthetic ? (
+                      <Button as={Link} to="/pair" variant="ghost" size="sm">Edit</Button>
+                    ) : (
+                      <>
+                        <Button variant="ghost" size="sm" onClick={() => setEditing(o)}>Edit</Button>
+                        <button aria-label={`Delete ${o.title}`} onClick={() => setToDelete(o)} className="rounded-xl p-2 text-ink-soft hover:bg-danger-soft hover:text-danger-deep"><Trash2 className="h-4 w-4" /></button>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-sm text-ink-soft">Nothing planned. <button className="font-bold text-primary-700 underline" onClick={() => setEditing({ event_date: selected.format('YYYY-MM-DD') })}>Add something</button></p>
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <h2 className="text-xl">Coming up</h2>
+          {upcoming.length ? (
+            <ul className="mt-3 space-y-2">
+              {upcoming.map((e) => (
+                <li key={e.id} className="flex items-center gap-3 rounded-2xl bg-canvas p-3">
+                  <span className="text-xl" aria-hidden>{KIND[e.kind].icon}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-extrabold">{e.title}</p>
+                    <p className="text-xs font-semibold text-ink-soft">{e.next.format('MMM D, YYYY')}</p>
+                  </div>
+                  <Badge tone={e.left <= 7 ? 'pink' : 'gray'}>{relativeDay(e.left)}</Badge>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState emoji="📅" title="Nothing upcoming" description="Add an anniversary or birthday to get gentle reminders." className="mt-3 py-8" />
+          )}
+        </Card>
+      </div>
+
+      <EventModal open={editing !== null} onClose={() => setEditing(null)} initial={editing} onSaved={events.reload} coupleId={couple.id} userId={user.id} />
+      <ConfirmDialog
+        open={Boolean(toDelete)}
+        onClose={() => setToDelete(null)}
+        danger
+        title="Delete this event?"
+        description={toDelete?.title}
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          try {
+            await deleteEvent(toDelete.id)
+            setToDelete(null)
+            events.reload()
+          } catch (e) {
+            toast.error(friendlyError(e))
+          }
+        }}
+      />
+    </div>
+  )
+}
+
+export default function CalendarPage() {
+  return (
+    <RequireCouple feature="The calendar">
+      <CalendarContent />
+    </RequireCouple>
+  )
+}

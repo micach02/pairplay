@@ -1,0 +1,84 @@
+import { db, rpc, unwrap } from '@/services/supabase/client'
+
+// ---- Daily question --------------------------------------------------
+export const fetchDailyState = () => rpc('get_daily_state')
+export const submitDailyResponse = (answer) => rpc('submit_daily_response', { p_answer: answer })
+export const fetchDailyHistory = (limit = 30) => rpc('get_daily_history', { p_limit: limit })
+
+// ---- Challenges ------------------------------------------------------
+export const fetchChallenges = () => rpc('get_challenges_state')
+export const completeChallenge = (id, note) => rpc('complete_challenge', { p_challenge_id: id, p_note: note || null })
+
+export async function createCustomChallenge({ coupleId, userId, title, description, kind, points }) {
+  return unwrap(
+    await db()
+      .from('challenges')
+      .insert({ couple_id: coupleId, created_by: userId, title, description: description || '', kind, points })
+      .select('id')
+      .single(),
+  )
+}
+export const deleteCustomChallenge = async (id) => unwrap(await db().from('challenges').delete().eq('id', id))
+
+// ---- Love notes ------------------------------------------------------
+export async function fetchNotes(coupleId, limit = 100) {
+  const rows = unwrap(
+    await db()
+      .from('love_notes')
+      .select('id, sender_id, body, is_favorite, reactions, read_at, created_at')
+      .eq('couple_id', coupleId)
+      .order('created_at', { ascending: false })
+      .limit(limit),
+  )
+  return rows.reverse()
+}
+export const sendNote = (body) => rpc('send_love_note', { p_body: body })
+export const markNotesRead = () => rpc('mark_notes_read')
+export const toggleNoteFavorite = (id) => rpc('toggle_note_favorite', { p_note_id: id })
+export const reactToNote = (id, emoji) => rpc('set_note_reaction', { p_note_id: id, p_emoji: emoji })
+export const deleteNote = async (id) => unwrap(await db().from('love_notes').delete().eq('id', id))
+
+// ---- Calendar --------------------------------------------------------
+export async function fetchEvents(coupleId) {
+  return unwrap(
+    await db()
+      .from('couple_events')
+      .select('id, title, kind, event_date, repeats_yearly, reminder_days_before, notes')
+      .eq('couple_id', coupleId)
+      .order('event_date'),
+  )
+}
+export async function saveEvent(coupleId, userId, event) {
+  const payload = {
+    title: event.title,
+    kind: event.kind,
+    event_date: event.event_date,
+    repeats_yearly: Boolean(event.repeats_yearly),
+    reminder_days_before: Number(event.reminder_days_before),
+    notes: event.notes || null,
+  }
+  if (event.id) return unwrap(await db().from('couple_events').update(payload).eq('id', event.id).select().single())
+  return unwrap(await db().from('couple_events').insert({ ...payload, couple_id: coupleId, created_by: userId }).select().single())
+}
+export const deleteEvent = async (id) => unwrap(await db().from('couple_events').delete().eq('id', id))
+export const syncReminders = () => rpc('sync_reminders')
+
+// ---- Streak, milestones, stats ----------------------------------------
+export const fetchStreak = () => rpc('get_streak')
+export const refreshMilestones = () => rpc('refresh_milestones')
+
+// ---- Notifications ----------------------------------------------------
+export async function fetchNotifications(limit = 50) {
+  return unwrap(
+    await db().from('notifications').select('id, kind, title, body, link, read_at, created_at').order('created_at', { ascending: false }).limit(limit),
+  )
+}
+export async function markNotificationRead(id) {
+  unwrap(await db().from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id).is('read_at', null))
+}
+export async function markAllNotificationsRead() {
+  unwrap(await db().from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null))
+}
+export async function deleteNotification(id) {
+  unwrap(await db().from('notifications').delete().eq('id', id))
+}

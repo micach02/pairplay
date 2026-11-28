@@ -1,0 +1,141 @@
+// E2E support: serves the built app and answers Supabase HTTP calls from the REAL
+// SQL engine (PGlite running the actual migrations + seed). Nothing about game logic
+// is faked: RPCs execute the production functions under the caller's identity, with RLS.
+import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import { createDb, createUser, client } from '../db/harness.js'
+
+export const API = 'http://127.0.0.1:54321'
+export const ANON = 'e2e-anon-key-0000000000000000'
+
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+export function fakeJwt(uid, email) {
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: uid, email, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 86400 })}.sig`
+}
+const uidFromAuth = (h) => {
+  try {
+    return JSON.parse(Buffer.from(String(h).replace(/^Bearer /, '').split('.')[1], 'base64url').toString()).sub
+  } catch {
+    return null
+  }
+}
+
+export function sessionFor(uid, email, name) {
+  const access = fakeJwt(uid, email)
+  return {
+    access_token: access,
+    refresh_token: 'e2e-refresh',
+    token_type: 'bearer',
+    expires_in: 86400,
+    expires_at: Math.floor(Date.now() / 1000) + 86400,
+    user: { id: uid, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: new Date().toISOString(), app_metadata: { provider: 'email' }, user_metadata: { display_name: name }, identities: [{ provider: 'email' }] },
+  }
+}
+
+export async function startBackend() {
+  const db = await createDb()
+  const users = {}
+  async function user(name) {
+    const email = `${name.toLowerCase()}@example.com`
+    const id = await createUser(db, name, email)
+    users[id] = { id, email, name }
+    return { id, email, name, c: client(db, id), session: sessionFor(id, email, name) }
+  }
+  const log = { rpc: [], errors: [] }
+
+  /** Handle a request that the browser sent to the fake Supabase origin. */
+  async function handle(req) {
+    const url = new URL(req.url())
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': '*' }
+    if (req.method() === 'OPTIONS') return { status: 204, headers: cors, body: '' }
+    const json = (status, body) => ({ status, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const uid = uidFromAuth(req.headers()['authorization'])
+    const u = users[uid]
+
+    if (url.pathname.startsWith('/auth/v1/user')) return json(200, u ? sessionFor(u.id, u.email, u.name).user : {})
+    if (url.pathname.startsWith('/auth/v1/')) return json(200, {})
+
+    const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/)
+    if (rpc && u) {
+      const args = req.postData() ? JSON.parse(req.postData()) : {}
+      log.rpc.push({ uid: u.name, fn: rpc[1] })
+      try {
+        const c = client(db, uid)
+        const r = await c.rpc(rpc[1], args)
+        return json(200, r === '' || r === undefined ? null : r)
+      } catch (e) {
+        log.errors.push({ uid: u.name, fn: rpc[1], message: e.message })
+        return json(400, { code: 'P0001', message: e.message, details: null, hint: null })
+      }
+    }
+
+    const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/)
+    if (table && u) {
+      const single = /pgrst\.object/.test(req.headers()['accept'] || '')
+      const c = client(db, uid)
+      if (table[1] === 'profiles') {
+        const rows = await c.q(`select id, display_name, preferred_name, avatar_url, bio, role, created_at from pairplay.profiles where id = auth.uid()`)
+        return json(200, single ? rows[0] : rows)
+      }
+      if (table[1] === 'user_settings') {
+        const rows = await c.q(`select * from pairplay.user_settings where user_id = auth.uid()`)
+        return json(200, single ? rows[0] : rows)
+      }
+
+      // --- a handful of PostgREST reads the app performs, answered by real SQL (RLS applies) ---
+      const eq = (name) => {
+        const v = url.searchParams.get(name)
+        return v && v.startsWith('eq.') ? v.slice(3) : null
+      }
+      const sel = url.searchParams.get('select') || ''
+      let rows = null
+      if (req.method() === 'GET') {
+        if (table[1] === 'games') {
+          const slug = eq('slug')
+          rows = (await c.q(
+            `select to_jsonb(g) || jsonb_build_object('game_categories', (select jsonb_build_object('id', x.id, 'slug', x.slug, 'name', x.name, 'icon', x.icon) from pairplay.game_categories x where x.id = g.category_id)) as r
+               from pairplay.games g where g.is_active ${slug ? 'and g.slug = $1' : ''} order by g.sort_order`, slug ? [slug] : [])).map((x) => x.r)
+        } else if (table[1] === 'game_categories') {
+          rows = await c.q(`select id, slug, name, description, icon, sort_order from pairplay.game_categories where is_active order by sort_order`)
+        } else if (table[1] === 'game_questions' && !eq('couple_id') && sel === 'category') {
+          rows = await c.q(`select category from pairplay.game_questions where game_id = $1 and is_active and couple_id is null`, [eq('game_id')])
+        } else if (table[1] === 'couple_members' && sel.includes('couples!inner')) {
+          rows = await c.q(`select m.couple_id, m.role, to_jsonb(cp) as couples from pairplay.couple_members m join pairplay.couples cp on cp.id = m.couple_id where m.user_id = auth.uid() and m.left_at is null`)
+        } else if (table[1] === 'couple_members') {
+          rows = await c.q(`select m.user_id, m.role, jsonb_build_object('id', p.id, 'display_name', p.display_name, 'preferred_name', p.preferred_name, 'avatar_url', p.avatar_url) as profiles
+                              from pairplay.couple_members m join pairplay.profiles p on p.id = m.user_id where m.couple_id = $1 and m.left_at is null`, [eq('couple_id')])
+        } else if (table[1] === 'couple_invitations') {
+          rows = await c.q(`select code, expires_at from pairplay.couple_invitations where couple_id = $1 and status = 'pending' and expires_at > now()`, [eq('couple_id')])
+        } else if (table[1] === 'love_notes') {
+          rows = await c.q(`select id, sender_id, body, is_favorite, reactions, read_at, created_at from pairplay.love_notes where couple_id = $1 order by created_at desc limit 100`, [eq('couple_id')])
+        } else if (table[1] === 'notifications') {
+          rows = await c.q(`select id, kind, title, body, link, read_at, created_at from pairplay.notifications order by created_at desc limit 50`)
+        } else if (table[1] === 'user_favorites') {
+          rows = await c.q(`select game_id from pairplay.user_favorites where user_id = auth.uid() and game_id is not null`)
+        }
+      }
+      if (rows) {
+        if (single) return json(200, rows[0] ?? null)
+        return json(200, rows)
+      }
+      return json(req.method() === 'GET' ? 200 : 201, single ? null : [])
+    }
+    return json(404, { message: 'not found in fake backend' })
+  }
+
+  return { db, user, handle, log }
+}
+
+/** Minimal static server with SPA fallback for a built dist folder. */
+export function serveDist(dir, port) {
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' }
+  const server = http.createServer((req, res) => {
+    const clean = decodeURIComponent(new URL(req.url, 'http://x').pathname)
+    let file = path.join(dir, clean)
+    if (!file.startsWith(dir) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dir, 'index.html') // SPA fallback
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' })
+    fs.createReadStream(file).pipe(res)
+  })
+  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)))
+}
