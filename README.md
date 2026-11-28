@@ -19,7 +19,6 @@ PairPlay needs a **Supabase** project. Without credentials the app **does not pr
 | `VITE_SUPABASE_URL` | Supabase → Project Settings → API | `https://<ref>.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | same | The *anon/publishable* key. Public by design; RLS protects the data. **Never** use the `service_role` key in the frontend. |
 | `VITE_SITE_URL` (optional) | your deployed URL | Used for invitation links and auth redirects. Defaults to `window.location.origin`. |
-| Google OAuth client (optional) | Google Cloud Console | Only if you want "Continue with Google". |
 
 ```bash
 cp .env.example .env      # then fill the two Supabase values
@@ -39,8 +38,8 @@ npm run dev               # http://localhost:5173
 2. **Run the SQL** in order (SQL Editor, or `supabase db push`): `supabase/migrations/20240101000001_core.sql` → … → `…000007_storage_realtime_grants.sql`, then `supabase/seed.sql`.
    > Files with the same timestamp prefix as your existing migrations can conflict in the CLI migration history. If you already use `supabase db push`, rename these files with timestamps newer than your latest migration.
 3. **Expose the schema** *(required)*: Dashboard → **Project Settings → API → Exposed schemas** → add **`pairplay`** (keep `public`). Without this the API returns "schema must be one of…". With the CLI, add it to `[api] schemas` in `supabase/config.toml`.
-4. **Auth → Providers**: Email is on by default. Enabling **Confirm email** is recommended (the app has a verify-email screen and resend). For Google: enable the provider and paste your client ID/secret.
-5. **Auth → URL Configuration**: set *Site URL* and add `http://localhost:5173/**` plus your production URL to *Redirect URLs* (email links, password reset and Google need them). If another app already uses these settings, just *add* PairPlay's URLs.
+4. **Auth → Providers**: Email is on by default. Enabling **Confirm email** is recommended (the app has a verify-email screen and resend).
+5. **Auth → URL Configuration**: set *Site URL* and add `http://localhost:5173/**` plus your production URL to *Redirect URLs* (email verification and password-reset links need them). If another app already uses these settings, just *add* PairPlay's URLs.
 6. **Realtime**: leave enabled. PairPlay uses *private* channels (`room:<id>`, `couple:<id>`) authorised by RLS on `realtime.messages` (policies `pairplay_realtime_*`, created by migration 7). The game still works through polling if the socket is blocked.
 7. **Make yourself an admin** (roles can only be set with SQL / service role, never from the app):
    ```sql
@@ -124,7 +123,7 @@ Coverage of the 15 required scenarios: register/login redirect guard, couple cre
 
 ### ⚠️ What has *not* been verified here (be honest with yourself before launch)
 
-- **Against a live Supabase project**: the real Realtime websocket (postgres_changes / presence / broadcast, private-channel authorization), Supabase Auth flows (email verification, password-reset emails, **Google OAuth**), Storage uploads, and the `delete-account` Edge Function. The code follows the documented APIs and the e2e harness proves the polling fallback, but you should smoke-test these once on a real project (two browsers, two accounts).
+- **Against a live Supabase project**: the real Realtime websocket (postgres_changes / presence / broadcast, private-channel authorization), Supabase Auth flows (email verification, password-reset emails), Storage uploads, and the `delete-account` Edge Function. The code follows the documented APIs and the e2e harness proves the polling fallback, but you should smoke-test these once on a real project (two browsers, two accounts).
 - **Browsers**: tested in Chrome only. Firefox, Safari (iOS) and Edge are not tested, though no browser-specific APIs are used beyond standard ones (Web Audio, Clipboard with fallback, Web Share when available).
 - PGlite is single-connection, so true parallel `FOR UPDATE` contention is covered by design, not by a parallel test.
 - Privacy Policy / Terms are plain-language templates; have them reviewed for your jurisdiction.

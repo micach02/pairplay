@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Lock, Mail } from 'lucide-react'
 import Button from '@/components/common/Button'
 import Input from '@/components/common/Input'
-import GoogleButton, { OrDivider } from '@/components/forms/GoogleButton'
 import { signIn } from '@/services/auth/authService'
 import { loginSchema } from '@/utils/validation'
 import { friendlyError } from '@/utils/errors'
@@ -41,8 +40,6 @@ export default function Login() {
       <p className="mt-1 text-sm text-ink-soft">Log in to keep playing with your partner.</p>
 
       <div className="mt-6">
-        <GoogleButton next={safeNext} />
-        <OrDivider />
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <Input label="Email" type="email" autoComplete="email" inputMode="email" icon={Mail} error={errors.email?.message} {...register('email')} />
           <Input label="Password" type="password" autoComplete="current-password" icon={Lock} error={errors.password?.message} {...register('password')} />

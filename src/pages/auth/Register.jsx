@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Lock, Mail, MailCheck, User } from 'lucide-react'
 import Button from '@/components/common/Button'
 import Input from '@/components/common/Input'
-import GoogleButton, { OrDivider } from '@/components/forms/GoogleButton'
 import { resendVerification, signUp } from '@/services/auth/authService'
 import { registerSchema } from '@/utils/validation'
 import { friendlyError } from '@/utils/errors'
@@ -84,8 +83,6 @@ export default function Register() {
       <p className="mt-1 text-sm text-ink-soft">It's free. Pair up with your partner in a minute.</p>
 
       <div className="mt-6">
-        <GoogleButton next={safeNext} label="Sign up with Google" />
-        <OrDivider />
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <Input label="Your name" autoComplete="name" icon={User} error={errors.displayName?.message} {...register('displayName')} />
           <Input label="Email" type="email" autoComplete="email" inputMode="email" icon={Mail} error={errors.email?.message} {...register('email')} />

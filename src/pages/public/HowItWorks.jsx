@@ -4,7 +4,7 @@ import Button from '@/components/common/Button'
 import { useDocumentTitle } from '@/hooks/useMisc'
 
 const STEPS = [
-  { icon: UserPlus, title: 'Create your accounts', text: 'Each of you signs up with an email (or Google). No second account is needed for Together mode.' },
+  { icon: UserPlus, title: 'Create your accounts', text: 'Each of you signs up with an email address. No second account is needed for Together mode.' },
   { icon: Link2, title: 'Pair up privately', text: 'Create a couple space and share the invitation link or 8-character code. It expires after 48 hours, works once, and you both confirm.' },
   { icon: Play, title: 'Pick a game & a mode', text: 'Choose a game, then Long-distance (two devices) or Together (one device). In long-distance mode you get a room link to share.' },
   { icon: Sparkles, title: 'Answer, reveal, laugh', text: 'Both of you answer in secret. When you have both locked in, answers are revealed at the same time, with scores calculated by the server.' },

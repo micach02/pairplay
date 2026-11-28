@@ -26,7 +26,7 @@ export default function SetupRequired() {
           </li>
           <li>Restart the dev server (<code className="rounded bg-primary-50 px-1.5 py-0.5">npm run dev</code>).</li>
         </ol>
-        <p className="mt-4 text-sm text-ink-soft">The README walks through authentication, Google sign-in, Realtime and storage setup.</p>
+        <p className="mt-4 text-sm text-ink-soft">The README walks through authentication, Realtime and storage setup.</p>
         <Button as={Link} to="/" variant="secondary" className="mt-6">
           Back to home
         </Button>

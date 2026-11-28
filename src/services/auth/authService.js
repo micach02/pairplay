@@ -22,14 +22,6 @@ export async function signIn({ email, password }) {
   return data
 }
 
-export async function signInWithGoogle(next = '/dashboard') {
-  const { error } = await db().auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: `${siteUrl()}${next}` },
-  })
-  if (error) throw error
-}
-
 export async function signOut() {
   const { error } = await db().auth.signOut()
   if (error) throw error
