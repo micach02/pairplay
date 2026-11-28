@@ -59,7 +59,14 @@ npm run dev               # http://localhost:5173
 - **Vercel**: import the repo → framework *Vite* → add the env vars → deploy.
 - **Netlify**: build `npm run build`, publish `dist`, add the env vars.
 
-Add the production URL to Supabase *Redirect URLs* (step 2.4).
+- **GitHub Pages** (`https://<user>.github.io/pairplay/`): the included workflow (`.github/workflows/deploy.yml`) runs the tests, builds with `VITE_BASE=/pairplay/`, writes a `404.html` SPA fallback (Pages has no rewrite rules, so deep links like `/pairplay/room/ABC123` work) and deploys.
+  1. Repo → **Settings → Pages → Source: GitHub Actions**.
+  2. Repo → **Settings → Secrets and variables → Actions → Variables**: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the anon key is public by design; never add the `service_role` key). Without them the site deploys but shows the "Backend not connected" screen.
+  3. In Supabase → Auth → URL Configuration add `https://<user>.github.io/pairplay/**` to *Redirect URLs*.
+  4. Push to `main` (or run the workflow manually). If your repo isn't named `pairplay`, change `VITE_BASE` and `VITE_SITE_URL` in the workflow.
+  Building locally in **Git Bash on Windows**? Prefix with `MSYS_NO_PATHCONV=1` so `/pairplay/` isn't rewritten to a Windows path.
+
+Add the production URL to Supabase *Redirect URLs* (step 5 of the Supabase setup).
 
 ---
 
