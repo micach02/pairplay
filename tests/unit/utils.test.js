@@ -5,6 +5,7 @@ import { friendlyError, errorCode } from '../../src/utils/errors.js'
 import { nextOccurrence, daysUntil, dayjs } from '../../src/utils/dates.js'
 import { loginSchema, registerSchema, resetSchema, eventSchema, validateImage, MEMORY_TYPES, MEMORY_MAX_BYTES } from '../../src/utils/validation.js'
 import { cn } from '../../src/utils/cn.js'
+import { normalizeSupabaseUrl } from '../../src/utils/env.js'
 
 describe('codes', () => {
   it('normalises and validates', () => {
@@ -109,5 +110,14 @@ describe('validation', () => {
   })
   it('cn joins truthy classes', () => {
     expect(cn('a', false, null, 'b', ['c', undefined])).toBe('a b c')
+  })
+})
+
+describe('normalizeSupabaseUrl', () => {
+  it('keeps only the origin so a pasted REST endpoint still works', () => {
+    expect(normalizeSupabaseUrl('https://abc.supabase.co/rest/v1/')).toBe('https://abc.supabase.co')
+    expect(normalizeSupabaseUrl('  https://abc.supabase.co  ')).toBe('https://abc.supabase.co')
+    expect(normalizeSupabaseUrl('https://abc.supabase.co')).toBe('https://abc.supabase.co')
+    expect(normalizeSupabaseUrl('not a url')).toBe('not a url')
   })
 })

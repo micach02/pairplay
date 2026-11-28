@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
+import { normalizeSupabaseUrl } from '@/utils/env'
 
-const url = import.meta.env.VITE_SUPABASE_URL
+const url = import.meta.env.VITE_SUPABASE_URL ? normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL) : undefined
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 /**
