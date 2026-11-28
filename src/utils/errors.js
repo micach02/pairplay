@@ -43,6 +43,7 @@ export function friendlyError(err, fallback = 'Something went wrong. Please try 
   const raw = errorCode(err)
   if (MESSAGES[raw]) return MESSAGES[raw]
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(raw)) return "Can't reach the server. Check your connection and try again."
+  if (/provider is not enabled|unsupported provider/i.test(raw)) return 'Google sign-in is not turned on for this project yet. Please sign up with email for now.'
   if (/invalid login credentials/i.test(raw)) return 'Email or password is incorrect.'
   if (/email not confirmed/i.test(raw)) return 'Please verify your email first. Check your inbox for the link.'
   if (/user already registered|already been registered/i.test(raw)) return 'An account with this email already exists. Try signing in.'

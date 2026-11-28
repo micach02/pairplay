@@ -72,6 +72,7 @@ describe('errors', () => {
     expect(friendlyError(new Error('Failed to fetch'))).toMatch(/connection/)
     expect(friendlyError({ message: 'Invalid login credentials' })).toMatch(/incorrect/)
     expect(friendlyError({ message: 'weird' }, 'fallback')).toBe('fallback')
+    expect(friendlyError({ message: 'Unsupported provider: provider is not enabled' })).toMatch(/Google sign-in is not turned on/)
     expect(errorCode({ message: 'Error: time_up' })).toBe('time_up')
   })
 })
