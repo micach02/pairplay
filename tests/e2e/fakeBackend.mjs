@@ -33,8 +33,8 @@ export function sessionFor(uid, email, name) {
   }
 }
 
-// 1x1 PNG served for every signed image URL
-const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+// a small gradient PNG served for every signed image URL
+const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAC2ElEQVR42u3QZVoUUBQG4Lsq7Aa7xe7uXI4oiKIoio6i091jd2N31wI898ydf5xvBd/zvCt43b9D0b8HvT/iQPS3+rXf+yn2xX6o73u9b017Yl/Vl91x8Vnsin9SH3d6H8SOxPuWd9u9t2Jb4o16vTUpXoktyZfqxWZv2EsNb0o9V882ek/FhtQT9Xh9WjwS69IPWx6s9e6LNZl76u5q745Ylbmtbq3MiptNK7I31PXl3jWxLHdVNZZ6ddGZqynHHbBT68w77oCd6pK84w7Y0SDu2DsVCeIO2Kks1iDuWDtlCeIO2AlB3LF2SovyjjtgR4O4Y+8UJYg7YKe4sOC4A3YKEsQdsBOCuGPt5BcUHHfATiuIO8ZOzgdxx97xQdwBO7n5GsQdaycrQdwBOyGIO9ZOZl7RcQfsaBB37J20BHEH7KTnahB3rJ2UBHEH7IQg7lg7yTlFxx2wo0HcsXcSEsQdsJOYXXLcATvxZhB3rB0fxB2wE4K4Y+3EZpUcd8COBnHH3olKEHfATnSmBnHH2rkiQdwBOyGIO9bO5Rllxx2wo0HcsXeGJIg7YGdougZxx9q5JEHcATshiDvWzsWOsuMO2GkGccfcifgg7tg7kY6K4w7YibRrEHesnQsSxB2wE4K4Y+2cn1Zx3AE7GsQde2dQgrgDdganahB3rJ1zEsQdsBOCuGPtnJ1SddwBOxrEHXtnQIK4A3YGJreCuDPizplmEHesHR/EHbATgrhj7ZyeVHXcATsaxB17p1+CuAN2+ifWHHfAzikJ4g7YCUHcsXZOTqg57oAdDeKOvdMnQdwBO33jNYg71s4JCeIO2AlB3LF2jo+rO+6AnVYQd4ydXh/EHXvHB3EH7PSO1SDuWDvHJIg7YCcEccfa6RlTd9wBOxrEHXunW4K4A3a6Rzccd8DOUQniDtgJQdyxdo6MajjugB0N4o690yVB3AE7XW0hiDsj7xxua/wHDqe0T11u2kkAAAAASUVORK5CYII=', 'base64')
 
 export async function startBackend() {
   const db = await createDb()
@@ -53,7 +53,7 @@ export async function startBackend() {
     const url = new URL(req.url())
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': '*' }
     if (req.method() === 'OPTIONS') return { status: 204, headers: cors, body: '' }
-    const json = (status, body) => ({ status, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const json = (status, body) => ({ status, headers: { ...cors, 'Content-Type': 'application/json' }, body: status === 204 ? '' : JSON.stringify(body) })
     const uid = uidFromAuth(req.headers()['authorization'])
     const u = users[uid]
 
@@ -76,7 +76,7 @@ export async function startBackend() {
 
     // --- Storage (private memories bucket): files are kept in memory, signed URLs point back at this fake ---
     const bucketPath = url.pathname.match(/^\/storage\/v1\/object\/(sign\/)?pairplay-memories(?:\/(.+))?$/)
-    if (bucketPath && u) {
+    if (bucketPath && (u || req.method() === 'GET')) {                                   // signed image URLs are fetched by <img>, with no auth header
       const [, signed, file] = bucketPath
       if (req.method() === 'POST' && signed && !file) {                                   // createSignedUrls
         const { paths = [] } = JSON.parse(req.postData() || '{}')
@@ -99,9 +99,24 @@ export async function startBackend() {
       try {
         if (req.method() === 'GET') {
           const rows = table[1] === 'memories'
-            ? await c.q(`select id, uploaded_by, album_id, storage_path, caption, memory_date, is_favorite, created_at from pairplay.memories where couple_id = $1 order by memory_date desc, created_at desc`, [coupleId])
-            : await c.q(`select id, name from pairplay.memory_albums where couple_id = $1 order by name`, [coupleId])
+            ? await c.q(`select id, uploaded_by, album_id, storage_path, caption, to_char(memory_date, 'YYYY-MM-DD') as memory_date, is_favorite, created_at from pairplay.memories where couple_id = $1 order by memory_date desc, created_at desc`, [coupleId])
+            : await c.q(`select id, name, created_by from pairplay.memory_albums where couple_id = $1 order by name`, [coupleId])
           return json(200, rows)
+        }
+        const idEq = (url.searchParams.get('id') || '').replace(/^eq\./, '')
+        if (req.method() === 'PATCH' && idEq) {                                           // update (RLS + column grants apply)
+          const body = JSON.parse(req.postData() || '{}')
+          const allowed = table[1] === 'memories' ? ['caption', 'memory_date', 'album_id', 'is_favorite'] : ['name']
+          const keys = Object.keys(body).filter((k) => allowed.includes(k))
+          const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ')
+          const returning = table[1] === 'memories' ? 'id' : 'id, name, created_by'
+          const rows = await c.q(`update pairplay.${table[1]} set ${sets} where id = $1 returning ${returning}`, [idEq, ...keys.map((k) => body[k])])
+          if (!rows.length) return json(400, { code: '42501', message: 'row-level security: nothing updated', details: null, hint: null })
+          return json(200, single ? rows[0] : rows)
+        }
+        if (req.method() === 'DELETE' && idEq) {
+          await c.q(`delete from pairplay.${table[1]} where id = $1`, [idEq])
+          return json(204, null)
         }
         if (req.method() === 'POST') {
           const b = JSON.parse(req.postData() || '{}')

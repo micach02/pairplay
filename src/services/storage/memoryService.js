@@ -6,10 +6,17 @@ const BUCKET = 'pairplay-memories' // private bucket: files are only reachable t
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }
 
 export async function listAlbums(coupleId) {
-  return unwrap(await db().from('memory_albums').select('id, name').eq('couple_id', coupleId).order('name'))
+  return unwrap(await db().from('memory_albums').select('id, name, created_by').eq('couple_id', coupleId).order('name'))
 }
 export async function createAlbum(coupleId, userId, name) {
-  return unwrap(await db().from('memory_albums').insert({ couple_id: coupleId, created_by: userId, name }).select('id, name').single())
+  return unwrap(await db().from('memory_albums').insert({ couple_id: coupleId, created_by: userId, name }).select('id, name, created_by').single())
+}
+export async function renameAlbum(id, name) {
+  return unwrap(await db().from('memory_albums').update({ name }).eq('id', id).select('id, name, created_by').single())
+}
+/** Photos in the album are kept (their album simply becomes "none"). */
+export async function deleteAlbum(id) {
+  unwrap(await db().from('memory_albums').delete().eq('id', id))
 }
 
 /** Memories (newest first) with fresh signed URLs (valid 1 hour). */
