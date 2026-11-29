@@ -33,6 +33,9 @@ export function sessionFor(uid, email, name) {
   }
 }
 
+// 1x1 PNG served for every signed image URL
+const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
 export async function startBackend() {
   const db = await createDb()
   const users = {}
@@ -42,7 +45,8 @@ export async function startBackend() {
     users[id] = { id, email, name }
     return { id, email, name, c: client(db, id), session: sessionFor(id, email, name) }
   }
-  const log = { rpc: [], errors: [] }
+  const log = { rpc: [], errors: [], uploads: [] }
+  const files = new Map()
 
   /** Handle a request that the browser sent to the fake Supabase origin. */
   async function handle(req) {
@@ -70,7 +74,48 @@ export async function startBackend() {
       }
     }
 
+    // --- Storage (private memories bucket): files are kept in memory, signed URLs point back at this fake ---
+    const bucketPath = url.pathname.match(/^\/storage\/v1\/object\/(sign\/)?pairplay-memories(?:\/(.+))?$/)
+    if (bucketPath && u) {
+      const [, signed, file] = bucketPath
+      if (req.method() === 'POST' && signed && !file) {                                   // createSignedUrls
+        const { paths = [] } = JSON.parse(req.postData() || '{}')
+        return json(200, paths.map((path) => ({ error: null, path, signedURL: `/object/sign/pairplay-memories/${path}?token=fake` })))
+      }
+      if (req.method() === 'POST' && file) {                                              // upload
+        files.set(decodeURIComponent(file), true)
+        log.uploads.push(decodeURIComponent(file))
+        return json(200, { Key: `pairplay-memories/${file}`, Id: file })
+      }
+      if (req.method() === 'GET' && signed && file) return { status: 200, headers: { ...cors, 'Content-Type': 'image/png' }, body: TINY_PNG }
+      if (req.method() === 'DELETE') return json(200, [])
+    }
+
     const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/)
+    if (table && u && (table[1] === 'memories' || table[1] === 'memory_albums')) {
+      const c = client(db, uid)
+      const single = /pgrst\.object/.test(req.headers()['accept'] || '')
+      const coupleId = (url.searchParams.get('couple_id') || '').replace(/^eq\./, '')
+      try {
+        if (req.method() === 'GET') {
+          const rows = table[1] === 'memories'
+            ? await c.q(`select id, uploaded_by, album_id, storage_path, caption, memory_date, is_favorite, created_at from pairplay.memories where couple_id = $1 order by memory_date desc, created_at desc`, [coupleId])
+            : await c.q(`select id, name from pairplay.memory_albums where couple_id = $1 order by name`, [coupleId])
+          return json(200, rows)
+        }
+        if (req.method() === 'POST') {
+          const b = JSON.parse(req.postData() || '{}')
+          const rows = table[1] === 'memories'
+            ? await c.q(`insert into pairplay.memories (couple_id, uploaded_by, storage_path, caption, memory_date, album_id) values ($1, $2, $3, $4, $5, $6) returning id`,
+                [b.couple_id, b.uploaded_by, b.storage_path, b.caption, b.memory_date, b.album_id])
+            : await c.q(`insert into pairplay.memory_albums (couple_id, created_by, name) values ($1, $2, $3) returning id, name`, [b.couple_id, b.created_by, b.name])
+          return json(201, single ? rows[0] : rows)
+        }
+      } catch (e) {
+        log.errors.push({ uid: u.name, fn: table[1], message: e.message })
+        return json(400, { code: 'P0001', message: e.message, details: null, hint: null })
+      }
+    }
     if (table && u) {
       const single = /pgrst\.object/.test(req.headers()['accept'] || '')
       const c = client(db, uid)

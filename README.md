@@ -121,7 +121,7 @@ Add the production URL to Supabase *Redirect URLs* (step 5 of the Supabase setup
 ```bash
 npm test            # 103 tests: database (RLS + engine, real Postgres via PGlite) + unit
 npm run test:db     # only the database tests
-npm run test:e2e    # 31 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
+npm run test:e2e    # 35 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
 ```
 
 - **Database tests** (`tests/db`) run the *real migrations and seed* on PGlite (Postgres compiled to WASM) with the real `authenticated`/`anon` roles and RLS: pairing, invitation expiry/rate-limits, cross-couple isolation, privilege escalation attempts, every game engine end-to-end, hidden answers, duplicates, timeouts, Together mode, streaks, milestones, reminders, storage policies, the partner-accepted lock, and monthsary/anniversary challenge seasons.

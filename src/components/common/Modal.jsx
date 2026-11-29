@@ -13,6 +13,16 @@ export default function Modal({ open, onClose, title, description, children, foo
   const descId = useId()
   const panel = useRef(null)
   const lastFocus = useRef(null)
+  // Parents usually pass a fresh inline `onClose` on every render. If the effect below depended on it, every
+  // keystroke in a controlled input inside the dialog would re-run it: restore focus to the opener, then focus the
+  // close button. On a phone that dismissed the keyboard after each letter. So the latest values live in refs and the
+  // effect only runs when the dialog opens or closes.
+  const onCloseRef = useRef(onClose)
+  const dismissibleRef = useRef(dismissible)
+  useEffect(() => {
+    onCloseRef.current = onClose
+    dismissibleRef.current = dismissible
+  })
 
   useEffect(() => {
     if (!open) return
@@ -25,9 +35,9 @@ export default function Modal({ open, onClose, title, description, children, foo
     }, 30)
 
     const onKey = (e) => {
-      if (e.key === 'Escape' && dismissible) {
+      if (e.key === 'Escape' && dismissibleRef.current) {
         e.stopPropagation()
-        onClose?.()
+        onCloseRef.current?.()
       }
       if (e.key === 'Tab' && panel.current) {
         const items = [...panel.current.querySelectorAll(FOCUSABLE)]
@@ -50,7 +60,7 @@ export default function Modal({ open, onClose, title, description, children, foo
       document.body.style.overflow = prevOverflow
       lastFocus.current?.focus?.()
     }
-  }, [open, onClose, dismissible])
+  }, [open])
 
   return createPortal(
     <AnimatePresence>

@@ -4,6 +4,7 @@ import roomScenarios from './scenarios/room.mjs'
 import appScenarios from './scenarios/app.mjs'
 import packScenarios from './scenarios/pack.mjs'
 import occasionScenarios from './scenarios/occasions.mjs'
+import memoryScenarios from './scenarios/memories.mjs'
 
 const kit = await createKit()
 let failed = 1
@@ -16,6 +17,8 @@ try {
   await packScenarios(kit)
   console.log('\nLocked until paired, monthsaries & anniversaries')
   await occasionScenarios(kit)
+  console.log('\nMemories on a phone & multi-photo upload')
+  await memoryScenarios(kit)
 } catch (e) {
   kit.fail('harness', e)
 } finally {
