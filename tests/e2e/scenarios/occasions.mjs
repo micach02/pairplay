@@ -98,4 +98,39 @@ export default async function occasionScenarios({ backend, PORT, openDevice, wai
     await shot(P, '55-challenges-anniversary')
     await P.ctx.close()
   })
+
+  await scenario('Cancel invitation: confirm dialog, the code dies, and the person can join someone else instead', async () => {
+    const kai = await backend.user('Kai')
+    const lea = await backend.user('Lea')
+    const mo = await backend.user('Mo')
+    await kai.c.rpc('create_couple', { p_name: 'Kai & Lea' })
+    const kaiInv = await kai.c.rpc('create_invitation')
+    await mo.c.rpc('create_couple', { p_name: 'Mo & Lea' })
+    const moInv = await mo.c.rpc('create_invitation')
+
+    const K = await openDevice(kai, { name: 'Kai' })
+    await K.page.goto(`${base}/pair`)
+    await wait(K.page, 'Invite your partner')
+    await click(K.page, 'Cancel invitation')
+    await wait(K.page, 'Cancel this invitation?')
+    await click(K.page, 'Keep it')                                                   // backing out changes nothing
+    await gone(K.page, 'Cancel this invitation?', 800)
+    await wait(K.page, 'Invite your partner')
+    await click(K.page, 'Cancel invitation')
+    await wait(K.page, 'Cancel this invitation?')
+    await shot(K, '59-cancel-invitation-dialog')
+    await click(K.page, 'Yes, cancel it')
+    await wait(K.page, 'Create your couple space')                                   // back to create / join
+    await wait(K.page, 'Got an invitation?')                                         // the join-with-code panel is available again
+    await shot(K, '60-after-cancel')
+
+    // the cancelled code no longer works for Lea
+    const res = await lea.c.rpc('accept_invitation', { p_code: kaiInv.code })
+    if (res.ok || res.error !== 'invalid_code') throw new Error('cancelled code still accepted: ' + JSON.stringify(res))
+
+    // Kai is free to accept Mo's invitation now
+    const joined = await kai.c.rpc('accept_invitation', { p_code: moInv.code })
+    if (!joined.ok) throw new Error('Kai could not join another invitation after cancelling: ' + JSON.stringify(joined))
+    await K.ctx.close()
+  })
 }

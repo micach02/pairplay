@@ -110,7 +110,7 @@ export default function Modal({ open, onClose, title, description, children, foo
 }
 
 /** Confirmation for destructive / irreversible actions. */
-export function ConfirmDialog({ open, onClose, onConfirm, title, description, confirmLabel = 'Confirm', danger = false, loading = false, children }) {
+export function ConfirmDialog({ open, onClose, onConfirm, title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, loading = false, children }) {
   return (
     <Modal
       open={open}
@@ -121,7 +121,7 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, description, co
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={loading} data-autofocus>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
             {confirmLabel}

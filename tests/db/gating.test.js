@@ -224,3 +224,44 @@ describe('monthsary and anniversary challenges', () => {
     await expect(x.rpc('complete_challenge', { p_challenge_id: ids.monthsary })).rejects.toThrow(/partner_required/)
   })
 })
+
+describe('cancelling an invitation', () => {
+  let db
+  beforeAll(async () => {
+    db = await createDb()
+  })
+
+  it('kills the code, removes the pending space, and frees the person to create or join another', async () => {
+    const ana = client(db, await createUser(db, 'Ana'))
+    const bong = client(db, await createUser(db, 'Bong'))
+    const cy = client(db, await createUser(db, 'Cy'))
+    const couple = await ana.rpc('create_couple', { p_name: 'Us' })
+    const inv = await ana.rpc('create_invitation')
+
+    // while pending, Ana can NOT join Cy's invitation (the trap that cancel resolves)
+    await cy.rpc('create_couple', { p_name: 'Cy' })
+    const cyInv = await cy.rpc('create_invitation')
+    expect(await ana.rpc('accept_invitation', { p_code: cyInv.code })).toMatchObject({ ok: false, error: 'already_in_couple' })
+
+    await ana.rpc('unlink_couple', { p_erase_shared: false })               // what the "Cancel invitation" button calls
+    expect(await ana.q(`select 1 from pairplay.couples`)).toHaveLength(0)    // nothing visible any more
+    expect((await db.query(`select status from pairplay.couples where id = $1`, [couple])).rows[0].status).toBe('unlinked')
+    expect(await bong.rpc('accept_invitation', { p_code: inv.code })).toMatchObject({ ok: false, error: 'invalid_code' })
+
+    // free again: she can accept Cy's invitation and share the space
+    expect(await ana.rpc('accept_invitation', { p_code: cyInv.code })).toMatchObject({ ok: true })
+    await cy.rpc('send_love_note', { p_body: 'welcome' })
+    expect(await ana.q(`select body from pairplay.love_notes`)).toMatchObject([{ body: 'welcome' }])
+  })
+
+  it('only the invitation owner can revoke the code (a stranger cannot)', async () => {
+    const x = client(db, await createUser(db, 'Xan'))
+    const y = client(db, await createUser(db, 'Yul'))
+    const z = client(db, await createUser(db, 'Zed'))
+    await x.rpc('create_couple', { p_name: 'X' })
+    const inv = await x.rpc('create_invitation')
+    await y.rpc('revoke_invitation')                                        // no-op for someone outside that couple
+    expect(await z.rpc('accept_invitation', { p_code: inv.code })).toMatchObject({ ok: true })
+  })
+})
+

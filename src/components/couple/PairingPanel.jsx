@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CalendarHeart, Link2, RefreshCw, Unlink, UserPlus, Users } from 'lucide-react'
+import { CalendarHeart, Link2, RefreshCw, Unlink, UserPlus, Users, XCircle } from 'lucide-react'
 import Avatar, { AvatarPair } from '@/components/common/Avatar'
 import Button from '@/components/common/Button'
 import CopyButton, { ShareButton } from '@/components/common/CopyButton'
@@ -88,9 +88,11 @@ function JoinWithCode() {
 }
 
 function InvitePanel() {
-  const { couple, newInvitation, status } = useCouple()
+  const { couple, newInvitation, unlink, status } = useCouple()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const inv = couple.invitation
   const url = inv ? inviteUrl(siteUrl(), inv.code) : ''
 
@@ -102,6 +104,21 @@ function InvitePanel() {
       toast.error(friendlyError(e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  // Nothing is shared until the partner joins, so cancelling removes the pending space and leaves you free to
+  // create a new one or join someone else's invitation.
+  const cancelInvitation = async () => {
+    setCancelling(true)
+    try {
+      await unlink(false)
+      toast.success('Invitation cancelled. The code no longer works.')
+      setConfirmCancel(false)
+    } catch (e) {
+      toast.error(friendlyError(e))
+    } finally {
+      setCancelling(false)
     }
   }
 
@@ -142,8 +159,25 @@ function InvitePanel() {
             </Button>
           </div>
         )}
+        <div className="flex justify-center border-t border-primary-100 pt-4">
+          <Button variant="dangerSoft" size="sm" icon={XCircle} onClick={() => setConfirmCancel(true)}>
+            Cancel invitation
+          </Button>
+        </div>
         <p className="text-center text-xs text-ink-soft">This page updates automatically when your partner joins.</p>
       </div>
+
+      <ConfirmDialog
+        open={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        onConfirm={cancelInvitation}
+        loading={cancelling}
+        danger
+        title="Cancel this invitation?"
+        description="The code and link stop working right away, and your pending couple space is removed. Nothing has been shared yet, so nothing is lost. You can create a new space or join your partner's invitation any time."
+        confirmLabel="Yes, cancel it"
+        cancelLabel="Keep it"
+      />
     </Card>
   )
 }
