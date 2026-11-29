@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CheckCircle2, Plus, Target, Trash2, Trophy } from 'lucide-react'
+import { CheckCircle2, Lock, PartyPopper, Plus, Target, Trash2, Trophy } from 'lucide-react'
 import RequireCouple from '@/components/couple/RequireCouple'
 import Button from '@/components/common/Button'
 import Input, { Select, Textarea } from '@/components/common/Input'
@@ -20,13 +21,64 @@ import { friendlyError } from '@/utils/errors'
 import { celebrate } from '@/utils/confetti'
 import { playSound } from '@/utils/sound'
 
-const KIND_LABEL = { daily: 'Daily', weekly: 'Weekly', anytime: 'Anytime' }
+const KIND_LABEL = { daily: 'Daily', weekly: 'Weekly', anytime: 'Anytime', monthsary: 'Monthsary', anniversary: 'Anniversary' }
+const KIND_TONE = { daily: 'pink', weekly: 'purple', monthsary: 'pink', anniversary: 'amber' }
+const occasionName = (o) => (o.kind === 'anniversary' ? `${o.n}-year anniversary` : `${o.n}-month monthsary`)
+
+function occasionHeadline(o) {
+  const name = occasionName(o)
+  if (o.days_away === 0) return `Happy ${name}! 🎉`
+  if (o.days_away > 0) return `Your ${name} is in ${o.days_away} day${o.days_away === 1 ? '' : 's'}`
+  return `Your ${name} was ${-o.days_away} day${o.days_away === -1 ? '' : 's'} ago`
+}
+
+/** Special challenges for the couple's monthsary / anniversary. The server decides when they unlock (within 3 days either side). */
+function OccasionSection({ d, onComplete }) {
+  if (!d.has_anniversary) {
+    return (
+      <Card className="flex flex-col items-start gap-3 bg-soft-gradient sm:flex-row sm:items-center" data-testid="occasion-setup">
+        <span className="text-3xl" aria-hidden>💞</span>
+        <div className="flex-1">
+          <h2 className="text-lg">Monthsary &amp; anniversary challenges</h2>
+          <p className="text-sm text-ink-soft">Set the date you got together to unlock special challenges around every monthsary and anniversary.</p>
+        </div>
+        <Button as={Link} to="/pair" variant="love" size="sm">Set our anniversary</Button>
+      </Card>
+    )
+  }
+  const o = d.occasion
+  if (!o) return null
+  const special = d.challenges.filter((c) => c.kind === o.kind)
+  return (
+    <section aria-label="Special occasion challenges" className="space-y-3" data-testid="occasion-section">
+      <Card className={o.active ? 'border-blush-300 bg-soft-gradient' : ''}>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-3xl" aria-hidden>{o.kind === 'anniversary' ? '💍' : '💞'}</span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg leading-snug">{occasionHeadline(o)}</h2>
+            <p className="text-sm text-ink-soft">
+              {o.active ? 'Special challenges are open for both of you. Do them together!' : 'Special challenges unlock 3 days before and stay open 3 days after.'}
+            </p>
+          </div>
+          {o.active ? <Badge tone="pink" icon={PartyPopper}>Open now</Badge> : <Badge tone="gray" icon={Lock}>Locked</Badge>}
+        </div>
+      </Card>
+      {o.active ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {special.map((c) => <ChallengeCard key={c.id} c={c} featured onComplete={onComplete} />)}
+        </div>
+      ) : (
+        <p className="px-1 text-sm font-semibold text-ink-soft">{special.length} special {o.kind} challenges are waiting for you.</p>
+      )}
+    </section>
+  )
+}
 
 function ChallengeCard({ c, featured, onComplete, onDelete }) {
   return (
     <Card className={featured ? 'border-primary-200 bg-soft-gradient' : ''}>
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={c.kind === 'daily' ? 'pink' : c.kind === 'weekly' ? 'purple' : 'gray'}>{featured ? `Today's ${KIND_LABEL[c.kind].toLowerCase()}` : KIND_LABEL[c.kind]}</Badge>
+        <Badge tone={KIND_TONE[c.kind] ?? 'gray'}>{featured && (c.kind === 'daily' || c.kind === 'weekly') ? `Today's ${KIND_LABEL[c.kind].toLowerCase()}` : KIND_LABEL[c.kind]}</Badge>
         <Badge tone="amber">+{c.points} pts</Badge>
         {c.is_custom && <Badge tone="pink">💜 Yours</Badge>}
       </div>
@@ -43,8 +95,8 @@ function ChallengeCard({ c, featured, onComplete, onDelete }) {
               <span className="sr-only">Delete</span>
             </Button>
           )}
-          <Button size="sm" variant={c.my_done ? 'secondary' : 'primary'} disabled={c.my_done} onClick={() => onComplete(c)}>
-            {c.my_done ? 'Completed ✓' : 'Mark complete'}
+          <Button size="sm" variant={c.my_done ? 'secondary' : 'primary'} disabled={c.my_done || c.locked} onClick={() => onComplete(c)}>
+            {c.my_done ? 'Completed ✓' : c.locked ? 'Locked 🔒' : 'Mark complete'}
           </Button>
         </div>
       </div>
@@ -142,14 +194,17 @@ function ChallengesContent() {
       {data.loading ? (
         <Skeleton className="h-48 w-full rounded-3xl" />
       ) : tab === 'today' ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {daily ? <ChallengeCard c={daily} featured onComplete={setCompleting} /> : <EmptyState emoji="🌤️" title="No daily challenge" />}
-          {weekly ? <ChallengeCard c={weekly} featured onComplete={setCompleting} /> : <EmptyState emoji="📅" title="No weekly challenge" />}
+        <div className="space-y-6">
+          <OccasionSection d={d} onComplete={setCompleting} />
+          <div className="grid gap-4 md:grid-cols-2">
+            {daily ? <ChallengeCard c={daily} featured onComplete={setCompleting} /> : <EmptyState emoji="🌤️" title="No daily challenge" />}
+            {weekly ? <ChallengeCard c={weekly} featured onComplete={setCompleting} /> : <EmptyState emoji="📅" title="No weekly challenge" />}
+          </div>
         </div>
       ) : tab === 'all' ? (
         <>
           <div className="max-w-xs">
-            <Select label="Show" value={kind} onChange={(e) => setKind(e.target.value)} options={[{ value: 'all', label: 'All kinds' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'anytime', label: 'Anytime' }]} />
+            <Select label="Show" value={kind} onChange={(e) => setKind(e.target.value)} options={[{ value: 'all', label: 'All kinds' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'anytime', label: 'Anytime' }, ...(d?.occasion ? [{ value: d.occasion.kind, label: KIND_LABEL[d.occasion.kind] }] : [])]} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {list.map((c) => <ChallengeCard key={c.id} c={c} onComplete={setCompleting} onDelete={setToDelete} />)}

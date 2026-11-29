@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { occurrencesInMonth, monthGrid } from '../../src/utils/calendar.js'
+import { occurrencesInMonth, monthGrid, nextMonthsary, nextAnniversary, occasionInMonth } from '../../src/utils/calendar.js'
 import { dayjs } from '../../src/utils/dates.js'
 
 describe('calendar', () => {
@@ -27,5 +27,41 @@ describe('calendar', () => {
     expect(g).toHaveLength(42)
     expect(g[0].day()).toBe(0)
     expect(g.some((d) => d.format('YYYY-MM-DD') === '2025-03-01')).toBe(true)
+  })
+
+  describe('monthsary', () => {
+    it('appears on the anniversary day every month and is labelled by months', () => {
+      const res = occurrencesInMonth([], '2025-01-14', dayjs('2025-04-02'))
+      expect(res).toHaveLength(1)
+      expect(res[0]).toMatchObject({ kind: 'monthsary', title: 'Our 3-month monthsary 💞', n: 3, synthetic: true })
+      expect(res[0].date.format('YYYY-MM-DD')).toBe('2025-04-14')
+    })
+    it('the 12th month is the anniversary, not a monthsary', () => {
+      const res = occurrencesInMonth([], '2024-04-14', dayjs('2025-04-02'))
+      expect(res.map((r) => [r.kind, r.title])).toEqual([['anniversary', 'Our anniversary 💍']])
+    })
+    it('clamps to the last day of short months (Jan 31 -> Feb 28, leap year -> Feb 29)', () => {
+      expect(occurrencesInMonth([], '2025-01-31', dayjs('2025-02-10'))[0].date.format('YYYY-MM-DD')).toBe('2025-02-28')
+      expect(occurrencesInMonth([], '2023-12-31', dayjs('2024-02-10'))[0].date.format('YYYY-MM-DD')).toBe('2024-02-29')
+    })
+    it('shows nothing before the anniversary month, and the day itself in its own month', () => {
+      expect(occurrencesInMonth([], '2025-06-10', dayjs('2025-05-10'))).toEqual([])
+      const same = occurrencesInMonth([], '2025-06-10', dayjs('2025-06-20'))
+      expect(same.map((r) => [r.kind, r.date.format('DD')])).toEqual([['anniversary', '10']])
+    })
+    it('occasionInMonth counts years for anniversaries', () => {
+      expect(occasionInMonth('2022-04-14', dayjs('2025-04-01'))).toMatchObject({ kind: 'anniversary', n: 3 })
+      expect(occasionInMonth(null, dayjs('2025-04-01'))).toBeNull()
+    })
+    it('nextMonthsary skips anniversaries and past days, nextAnniversary counts years', () => {
+      // anniversary 2024-04-14; today 2025-03-20 -> month 11 is 2025-03-14 (past), month 12 is the anniversary, so the next monthsary is month 13
+      const nm = nextMonthsary('2024-04-14', dayjs('2025-03-20'))
+      expect(nm).toMatchObject({ n: 13 })
+      expect(nm.date.format('YYYY-MM-DD')).toBe('2025-05-14')
+      expect(nextMonthsary('2025-01-14', dayjs('2025-04-14')).left).toBe(0)           // today counts
+      expect(nextMonthsary(null)).toBeNull()
+      const na = nextAnniversary('2024-04-14', dayjs('2025-03-20'))
+      expect(na).toMatchObject({ years: 1, left: 25 })
+    })
   })
 })

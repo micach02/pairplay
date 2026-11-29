@@ -57,15 +57,16 @@ export default function Dashboard() {
   const [onboardingHidden, setOnboardingHidden] = useLocalStorage('pp_onboarding_hidden', false)
 
   const hasCouple = Boolean(couple)
+  const shared = isConnected                                  // the shared space only exists once the partner has joined
   const games = useAsync(listGames, [])
   const rooms = useAsync(fetchActiveRooms, [])
   const history = useAsync(() => fetchGameHistory(10), [])
-  const daily = useAsync(fetchDailyState, [couple?.id], { enabled: hasCouple })
-  const challenges = useAsync(fetchChallenges, [couple?.id], { enabled: hasCouple })
-  const streak = useAsync(fetchStreak, [couple?.id], { enabled: hasCouple })
-  const milestones = useAsync(refreshMilestones, [couple?.id], { enabled: hasCouple })
-  const stats = useAsync(fetchCoupleStats, [couple?.id], { enabled: hasCouple })
-  const events = useAsync(() => fetchEvents(couple.id), [couple?.id], { enabled: hasCouple })
+  const daily = useAsync(fetchDailyState, [couple?.id, shared], { enabled: shared })
+  const challenges = useAsync(fetchChallenges, [couple?.id, shared], { enabled: shared })
+  const streak = useAsync(fetchStreak, [couple?.id, shared], { enabled: shared })
+  const milestones = useAsync(refreshMilestones, [couple?.id, shared], { enabled: shared })
+  const stats = useAsync(fetchCoupleStats, [couple?.id, shared], { enabled: shared })
+  const events = useAsync(() => fetchEvents(couple.id), [couple?.id, shared], { enabled: shared })
 
   const upcoming = useMemo(() => upcomingMilestones({ anniversary: couple?.anniversary, events: events.data || [] }), [couple?.anniversary, events.data])
 
@@ -136,7 +137,7 @@ export default function Dashboard() {
       </section>
 
       {/* First-run checklist (hides itself once everything is done, or when dismissed) */}
-      {!onboardingHidden && !coupleLoading && !history.loading && (!hasCouple || !daily.loading) && (() => {
+      {!onboardingHidden && !coupleLoading && !history.loading && (!shared || !daily.loading) && (() => {
         const steps = [
           { label: 'Create your couple space', hint: 'A private home for the two of you.', to: '/pair', cta: 'Create', done: hasCouple },
           { label: 'Connect your partner', hint: 'Share your invitation link or code.', to: '/pair', cta: 'Invite', done: isConnected },
@@ -155,6 +156,15 @@ export default function Dashboard() {
             <p className="text-sm text-ink-soft">Unlock live long-distance games, daily questions, love notes, memories and more. You can still play Together mode on one device right now.</p>
           </div>
           <Button as={Link} to="/pair" variant="love">Set up couple space</Button>
+        </Card>
+      ) : hasCouple && !shared ? (
+        <Card className="flex flex-col items-center gap-3 bg-soft-gradient text-center sm:flex-row sm:text-left" data-testid="pending-card">
+          <span className="text-5xl" aria-hidden>⏳</span>
+          <div className="flex-1">
+            <h2 className="text-xl">Waiting for your partner</h2>
+            <p className="text-sm text-ink-soft">Daily questions, challenges, love notes, memories and the calendar unlock the moment your partner accepts your invitation. You can already play Together mode on one device.</p>
+          </div>
+          <Button as={Link} to="/pair" variant="love">Share my invitation</Button>
         </Card>
       ) : (
         <section aria-label="Today" className="grid gap-4 md:grid-cols-3">
@@ -209,10 +219,10 @@ export default function Dashboard() {
         </div>
 
         <aside className="space-y-5" aria-label="Couple overview">
-          <UpcomingCard items={upcoming} />
-          {hasCouple && <StatsCard stats={stats.data} />}
-          {hasCouple && <BadgesCard milestones={milestones.data} />}
-          {hasCouple && <ActivityFeed history={history.data} challengeHistory={challenges.data?.history} milestones={milestones.data} />}
+          {shared && <UpcomingCard items={upcoming} />}
+          {shared && <StatsCard stats={stats.data} />}
+          {shared && <BadgesCard milestones={milestones.data} />}
+          {shared && <ActivityFeed history={history.data} challengeHistory={challenges.data?.history} milestones={milestones.data} />}
         </aside>
       </div>
     </div>

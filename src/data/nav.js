@@ -1,13 +1,14 @@
 import { CalendarHeart, Gamepad2, Heart, Home, Image, Mail, MessageCircleQuestion, Target } from 'lucide-react'
 
+/** `shared: true` = part of the couple space, which stays locked until the partner has accepted the invitation. */
 export const MAIN_NAV = [
   { to: '/dashboard', label: 'Home', icon: Home },
   { to: '/games', label: 'Games', icon: Gamepad2 },
-  { to: '/daily', label: 'Daily Question', short: 'Daily', icon: MessageCircleQuestion },
-  { to: '/challenges', label: 'Challenges', icon: Target },
-  { to: '/notes', label: 'Love Notes', short: 'Notes', icon: Mail },
-  { to: '/memories', label: 'Our Memories', short: 'Memories', icon: Image },
-  { to: '/calendar', label: 'Calendar', icon: CalendarHeart },
+  { to: '/daily', label: 'Daily Question', short: 'Daily', icon: MessageCircleQuestion, shared: true },
+  { to: '/challenges', label: 'Challenges', icon: Target, shared: true },
+  { to: '/notes', label: 'Love Notes', short: 'Notes', icon: Mail, shared: true },
+  { to: '/memories', label: 'Our Memories', short: 'Memories', icon: Image, shared: true },
+  { to: '/calendar', label: 'Calendar', icon: CalendarHeart, shared: true },
   { to: '/favorites', label: 'Favorites', icon: Heart },
 ]
 

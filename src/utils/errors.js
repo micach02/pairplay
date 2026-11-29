@@ -3,6 +3,8 @@ const MESSAGES = {
   not_authenticated: 'Please sign in again to continue.',
   not_authorized: "You don't have access to that.",
   not_in_couple: 'Connect with your partner first to use this.',
+  partner_required: 'This unlocks once your partner accepts your invitation.',
+  not_in_season: 'Special monthsary and anniversary challenges open 3 days before and stay open 3 days after the date.',
   already_in_couple: 'This account already belongs to a couple space.',
   couple_required: 'Long-distance games need a connected partner. Try Together mode, or pair up first.',
   couple_already_complete: 'Your couple space is already connected.',

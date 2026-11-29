@@ -18,7 +18,7 @@ import { friendlyError } from '@/utils/errors'
 /** Private custom questions / prompts for one game (visible only to the couple). */
 export default function CustomQuestions({ game }) {
   const { user } = useAuth()
-  const { couple } = useCouple()
+  const { couple, isConnected } = useCouple()
   const toast = useToast()
   const isTD = game.engine === 'truth_dare'
   const wantsAnswer = game.engine === 'compare_judge'
@@ -26,7 +26,7 @@ export default function CustomQuestions({ game }) {
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
-  const list = useAsync(() => listCustomQuestions(game.id, couple.id), [game.id, couple?.id], { enabled: Boolean(couple) })
+  const list = useAsync(() => listCustomQuestions(game.id, couple.id), [game.id, couple?.id], { enabled: isConnected })
   const {
     register,
     handleSubmit,
@@ -34,12 +34,13 @@ export default function CustomQuestions({ game }) {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(customQuestionSchema), defaultValues: { prompt: '', answer: '' } })
 
-  if (!couple) {
+  if (!isConnected) {
     return (
       <Card>
         <h3 className="text-lg">Add your own</h3>
         <p className="mt-1 text-sm text-ink-soft">
-          Custom questions belong to your couple space. <Link to="/pair" className="font-bold text-primary-700 underline">Create one</Link> to add your own.
+          {couple ? 'Custom questions unlock as soon as your partner accepts your invitation.' : 'Custom questions belong to your couple space.'}{' '}
+          <Link to="/pair" className="font-bold text-primary-700 underline">{couple ? 'Share your invitation' : 'Create one'}</Link>{couple ? '.' : ' to add your own.'}
         </p>
       </Card>
     )

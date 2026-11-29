@@ -1,4 +1,5 @@
 import { dayjs, daysUntil, nextOccurrence } from '@/utils/dates'
+import { nextMonthsary } from '@/utils/calendar'
 
 const DAY_MARKS = [100, 200, 300, 365, 500, 730, 1000, 1095, 1461, 1826, 2000, 3650]
 
@@ -25,6 +26,8 @@ export function upcomingMilestones({ anniversary, events = [], today = dayjs(), 
       const left = daysUntil(next, t)
       if (left <= horizonDays) out.push({ key: `anniv-${years}`, icon: '💍', title: `${years}-year anniversary`, date: next, left })
     }
+    const ms = nextMonthsary(anniversary, t)
+    if (ms && ms.left <= horizonDays) out.push({ key: `monthsary-${ms.n}`, icon: '💞', title: `${ms.n}-month monthsary`, date: ms.date, left: ms.left })
   }
 
   for (const e of events) {

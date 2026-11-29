@@ -6,8 +6,9 @@ describe('upcomingMilestones', () => {
   const today = dayjs('2025-03-10')
   it('finds the next day-count mark and the next anniversary', () => {
     // 2024-12-20 + 100 days = 2025-03-30 (20 days away); anniversary 2025-12-20 is 285 days away
-    const res = upcomingMilestones({ anniversary: '2024-12-20', today, limit: 5 })
-    expect(res[0]).toMatchObject({ title: '100 days together', left: 20 })
+    const res = upcomingMilestones({ anniversary: '2024-12-20', today, limit: 8 })
+    expect(res[0]).toMatchObject({ title: '3-month monthsary', left: 10 })               // 2025-03-20
+    expect(res.find((m) => m.title === '100 days together')).toMatchObject({ left: 20 })
     expect(res.find((m) => m.title === '1-year anniversary')).toMatchObject({ left: 285 })
   })
   it('includes yearly events and one-off events, soonest first', () => {

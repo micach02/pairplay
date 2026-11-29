@@ -14,7 +14,7 @@ import { useToast } from '@/contexts/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useMisc'
 import { deleteEvent, fetchEvents, saveEvent } from '@/services/couples/activityService'
-import { monthGrid, occurrencesInMonth } from '@/utils/calendar'
+import { monthGrid, nextAnniversary, nextMonthsary, occurrencesInMonth } from '@/utils/calendar'
 import { dayjs, daysUntil, isoDate, nextOccurrence } from '@/utils/dates'
 import { relativeDay } from '@/utils/milestones'
 import { eventSchema } from '@/utils/validation'
@@ -23,6 +23,7 @@ import { cn } from '@/utils/cn'
 
 const KIND = {
   anniversary: { icon: '💍', label: 'Anniversary', dot: 'bg-blush-500' },
+  monthsary: { icon: '💞', label: 'Monthsary', dot: 'bg-blush-300' },   // generated from the anniversary date, never stored
   birthday: { icon: '🎂', label: 'Birthday', dot: 'bg-warning' },
   special: { icon: '✨', label: 'Special occasion', dot: 'bg-primary-500' },
   custom: { icon: '📌', label: 'Custom', dot: 'bg-success' },
@@ -60,7 +61,7 @@ function EventModal({ open, onClose, initial, onSaved, coupleId, userId }) {
       <form onSubmit={handleSubmit(submit)} className="space-y-3" noValidate>
         <Input label="Title" placeholder="Our first date anniversary" error={errors.title?.message} {...register('title')} />
         <div className="grid grid-cols-2 gap-3">
-          <Select label="Type" options={Object.entries(KIND).map(([value, k]) => ({ value, label: `${k.icon} ${k.label}` }))} {...register('kind')} />
+          <Select label="Type" options={Object.entries(KIND).filter(([value]) => value !== 'monthsary').map(([value, k]) => ({ value, label: `${k.icon} ${k.label}` }))} {...register('kind')} />
           <Input label="Date" type="date" error={errors.event_date?.message} {...register('event_date')} />
         </div>
         <Select label="Remind me" options={[{ value: 0, label: 'On the day' }, { value: 1, label: '1 day before' }, { value: 3, label: '3 days before' }, { value: 7, label: '1 week before' }, { value: 14, label: '2 weeks before' }]} {...register('reminder_days_before')} />
@@ -96,10 +97,12 @@ function CalendarContent() {
   const selectedItems = byDay.get(selected.format('YYYY-MM-DD')) ?? []
 
   const upcoming = useMemo(() => {
-    const all = [...(events.data ?? [])]
-    if (couple.anniversary) all.push({ id: 'anniversary', title: 'Our anniversary 💍', kind: 'anniversary', event_date: couple.anniversary, repeats_yearly: true, synthetic: true })
+    const all = (events.data ?? []).map((e) => ({ ...e, next: nextOccurrence(e.event_date, e.repeats_yearly) }))
+    const anniv = nextAnniversary(couple.anniversary)
+    if (anniv) all.push({ id: 'anniversary', title: anniv.years >= 1 ? `Our ${anniv.years}-year anniversary 💍` : 'Our anniversary 💍', kind: 'anniversary', next: anniv.date })
+    const ms = nextMonthsary(couple.anniversary)
+    if (ms) all.push({ id: 'monthsary', title: `Our ${ms.n}-month monthsary 💞`, kind: 'monthsary', next: ms.date })
     return all
-      .map((e) => ({ ...e, next: nextOccurrence(e.event_date, e.repeats_yearly) }))
       .map((e) => ({ ...e, left: daysUntil(e.next) }))
       .filter((e) => e.left >= 0)
       .sort((a, b) => a.left - b.left)
@@ -108,7 +111,15 @@ function CalendarContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={CalendarHeart} title="Our calendar" subtitle="Anniversaries, birthdays and the dates you don't want to forget." actions={<Button variant="love" icon={Plus} onClick={() => setEditing({})}>Add event</Button>} />
+      <PageHeader icon={CalendarHeart} title="Our calendar" subtitle="Monthsaries, anniversaries, birthdays and the dates you don't want to forget." actions={<Button variant="love" icon={Plus} onClick={() => setEditing({})}>Add event</Button>} />
+
+      {!couple.anniversary && (
+        <Card className="flex flex-col items-start gap-3 bg-soft-gradient sm:flex-row sm:items-center">
+          <span className="text-3xl" aria-hidden>💞</span>
+          <p className="flex-1 text-sm font-semibold">Add the date you got together and every monthsary and anniversary shows up here automatically, with reminders and special challenges.</p>
+          <Button as={Link} to="/pair" variant="love" size="sm">Set our anniversary</Button>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -194,7 +205,7 @@ function CalendarContent() {
                 <li key={e.id} className="flex items-center gap-3 rounded-2xl bg-canvas p-3">
                   <span className="text-xl" aria-hidden>{KIND[e.kind].icon}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-extrabold">{e.title}</p>
+                    <p className="text-sm font-extrabold leading-snug">{e.title}</p>
                     <p className="text-xs font-semibold text-ink-soft">{e.next.format('MMM D, YYYY')}</p>
                   </div>
                   <Badge tone={e.left <= 7 ? 'pink' : 'gray'}>{relativeDay(e.left)}</Badge>

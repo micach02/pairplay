@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, Gamepad2, LogOut, Menu, Settings, Shield, User, Users, X } from 'lucide-react'
+import { Bell, Gamepad2, Lock, LogOut, Menu, Settings, Shield, User, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Logo from '@/components/common/Logo'
 import Avatar from '@/components/common/Avatar'
@@ -14,7 +14,7 @@ import { useToast } from '@/contexts/ToastContext'
 import { friendlyError } from '@/utils/errors'
 import { cn } from '@/utils/cn'
 
-function SideLink({ to, icon: Icon, children }) {
+function SideLink({ to, icon: Icon, locked = false, children }) {
   return (
     <NavLink
       to={to}
@@ -27,6 +27,7 @@ function SideLink({ to, icon: Icon, children }) {
     >
       <Icon className="h-5 w-5" aria-hidden />
       {children}
+      {locked && <Lock className="ml-auto h-3.5 w-3.5 opacity-60" aria-label="Unlocks when your partner joins" />}
     </NavLink>
   )
 }
@@ -50,6 +51,7 @@ function PartnerChip({ compact = false }) {
 export default function AppLayout() {
   const { profile, isAdmin, signOut } = useAuth()
   const { unread } = useNotifications()
+  const { isConnected } = useCouple()
   const toast = useToast()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -89,6 +91,7 @@ export default function AppLayout() {
         <>
           <span className={cn('flex h-8 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-primary-100')}>
             <item.icon className="h-5 w-5" aria-hidden />
+            {item.shared && !isConnected && <Lock className="-mr-2 -mt-3 h-3 w-3 text-ink-soft" aria-label="Unlocks when your partner joins" />}
           </span>
           {item.short || item.label}
         </>
@@ -111,7 +114,7 @@ export default function AppLayout() {
               <p className="mb-1.5 px-3.5 text-[0.7rem] font-extrabold uppercase tracking-widest text-ink-soft/80">{group.label}</p>
               <div className="space-y-1">
                 {group.paths.map((p) => (
-                  <SideLink key={p} to={p} icon={byPath[p].icon}>{byPath[p].label}</SideLink>
+                  <SideLink key={p} to={p} icon={byPath[p].icon} locked={byPath[p].shared && !isConnected}>{byPath[p].label}</SideLink>
                 ))}
               </div>
             </div>
@@ -218,7 +221,7 @@ export default function AppLayout() {
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  ...MAIN_NAV.filter((n) => !BOTTOM_NAV.includes(n.to) && n.to !== '/games').map((n) => ({ to: n.to, label: n.short || n.label, icon: n.icon })),
+                  ...MAIN_NAV.filter((n) => !BOTTOM_NAV.includes(n.to) && n.to !== '/games').map((n) => ({ to: n.to, label: n.short || n.label, icon: n.icon, locked: n.shared && !isConnected })),
                   { to: '/notifications', label: 'Notifications', icon: Bell },
                   { to: '/pair', label: 'Couple', icon: Users },
                   { to: '/profile', label: 'Profile', icon: User },
@@ -227,7 +230,7 @@ export default function AppLayout() {
                 ].map((item) => (
                   <Link key={item.to} to={item.to} className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl bg-canvas px-1 text-center text-xs font-bold text-ink hover:bg-primary-50">
                     <item.icon className="h-6 w-6 text-primary-600" aria-hidden />
-                    {item.label}
+                    <span className="inline-flex items-center gap-1">{item.label}{item.locked && <Lock className="h-3 w-3 text-ink-soft" aria-label="Unlocks when your partner joins" />}</span>
                   </Link>
                 ))}
               </div>

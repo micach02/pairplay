@@ -51,7 +51,7 @@ function ChallengesAdmin() {
             <Input label="Title" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
             <Textarea label="Description" rows={2} value={edit.description ?? ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
             <div className="grid grid-cols-2 gap-3">
-              <Select label="Kind" value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value })} options={['daily', 'weekly', 'anytime'].map((v) => ({ value: v, label: v }))} />
+              <Select label="Kind" value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value })} options={['daily', 'weekly', 'anytime', 'monthsary', 'anniversary'].map((v) => ({ value: v, label: v }))} />
               <Input label="Points" type="number" min={0} max={100} value={edit.points} onChange={(e) => setEdit({ ...edit, points: e.target.value })} />
             </div>
             <Toggle label="Active" checked={edit.is_active} onChange={(v) => setEdit({ ...edit, is_active: v })} />

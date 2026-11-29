@@ -15,11 +15,11 @@ import { formatDate } from '@/utils/dates'
 /** Everything you've starred: games, love notes and memories. */
 export default function Favorites() {
   useDocumentTitle('Favorites')
-  const { couple } = useCouple()
+  const { couple, isConnected } = useCouple()
   const favorites = useFavorites()
   const games = useAsync(listGames, [])
-  const notes = useAsync(() => fetchNotes(couple.id), [couple?.id], { enabled: Boolean(couple) })
-  const memories = useAsync(() => listMemories(couple.id), [couple?.id], { enabled: Boolean(couple) })
+  const notes = useAsync(() => fetchNotes(couple.id), [couple?.id], { enabled: isConnected })
+  const memories = useAsync(() => listMemories(couple.id), [couple?.id], { enabled: isConnected })
 
   const favGames = (games.data || []).filter((g) => favorites.set.has(g.id))
   const favNotes = (notes.data || []).filter((n) => n.is_favorite)
@@ -46,8 +46,8 @@ export default function Favorites() {
 
       <section aria-label="Favorite love notes">
         <h2 className="mb-3 flex items-center gap-2 text-xl"><Mail className="h-5 w-5 text-primary-600" aria-hidden /> Love notes</h2>
-        {!couple ? (
-          <p className="text-sm text-ink-soft">Connect with your partner to save love notes.</p>
+        {!isConnected ? (
+          <p className="text-sm text-ink-soft">Love notes unlock once your partner has joined.</p>
         ) : notes.loading ? (
           <Skeleton className="h-24 w-full rounded-3xl" />
         ) : favNotes.length ? (
@@ -68,8 +68,8 @@ export default function Favorites() {
 
       <section aria-label="Favorite memories">
         <h2 className="mb-3 flex items-center gap-2 text-xl"><ImageIcon className="h-5 w-5 text-primary-600" aria-hidden /> Memories</h2>
-        {!couple ? (
-          <p className="text-sm text-ink-soft">Connect with your partner to save memories.</p>
+        {!isConnected ? (
+          <p className="text-sm text-ink-soft">Memories unlock once your partner has joined.</p>
         ) : memories.loading ? (
           <Skeleton className="h-40 w-full rounded-3xl" />
         ) : favMemories.length ? (

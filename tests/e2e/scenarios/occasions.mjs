@@ -1,0 +1,101 @@
+// Shared space locked until the partner accepts + monthsary / anniversary in the calendar and challenges.
+// Real UI + real SQL (RLS applies), so the lock is the server's, not just hidden buttons.
+
+export default async function occasionScenarios({ backend, PORT, openDevice, wait, click, shot, scenario }) {
+  const base = `http://127.0.0.1:${PORT}`
+  const gone = async (page, text, ms = 1500) => {
+    await new Promise((r) => setTimeout(r, ms))
+    if (await page.evaluate((t) => document.body.innerText.toLowerCase().includes(t.toLowerCase()), text)) throw new Error(`"${text}" should not be on the page`)
+  }
+
+  const pia = await backend.user('Pia')
+  const rio = await backend.user('Rio')
+
+  await scenario('Pending invitation: the whole shared space stays locked until the partner accepts', async () => {
+    await pia.c.rpc('create_couple', { p_name: 'Pia & Rio' })
+    const inv = await pia.c.rpc('create_invitation')
+    const P = await openDevice(pia, { name: 'Pia' })
+
+    await P.page.goto(`${base}/dashboard`)
+    await wait(P.page, 'Waiting for your partner')
+    await gone(P.page, 'Featured games', 0).catch(() => {})                         // games are still shown; only the shared cards are locked
+    await shot(P, '50-dashboard-pending')
+
+    for (const [route, feature] of [['/notes', 'Love notes'], ['/daily', 'The daily question'], ['/challenges', 'Couple challenges'], ['/memories', 'Memories'], ['/calendar', 'The calendar']]) {
+      await P.page.goto(base + route)
+      await wait(P.page, `${feature} unlocks when your partner joins`)
+      await wait(P.page, 'Share my invitation')
+    }
+    await shot(P, '51-notes-locked')
+
+    // the server refuses too, even if someone bypasses the UI
+    let refused = false
+    try { await pia.c.rpc('send_love_note', { p_body: 'sneaking in' }) } catch (e) { refused = /partner_required/.test(e.message) }
+    if (!refused) throw new Error('send_love_note was not refused for a pending couple')
+
+    // the partner accepts: everything opens without re-creating anything
+    await rio.c.rpc('accept_invitation', { p_code: inv.code })
+    await P.page.goto(`${base}/notes`)
+    await wait(P.page, 'Love notes')
+    await gone(P.page, 'unlocks when your partner joins', 800)
+    await P.page.goto(`${base}/dashboard`)
+    await wait(P.page, 'Featured games')
+    await gone(P.page, 'Waiting for your partner', 500)
+    await P.ctx.close()
+  })
+
+  await scenario('Calendar shows monthsaries (and the anniversary) from the anniversary date', async () => {
+    // got together exactly 4 months ago -> the 4-month monthsary is today, so it is on this month's grid
+    await backend.db.query(`update pairplay.couples set anniversary = (current_date - interval '4 months')::date where id = (select couple_id from pairplay.couple_members where user_id = $1 and left_at is null)`, [pia.id])
+    const P = await openDevice(pia, { name: 'Pia' })
+    await P.page.goto(`${base}/calendar`)
+    await wait(P.page, 'Our calendar')
+    await wait(P.page, 'Coming up')
+    await wait(P.page, '-month monthsary')                                           // in "Coming up"
+    await shot(P, '52-calendar-monthsary')
+    // the day cell for a monthsary carries an event dot and is listed when selected
+    const found = await P.page.evaluate(() => [...document.querySelectorAll('[role=gridcell]')].some((c) => /1 event/.test(c.getAttribute('aria-label') || '')))
+    if (!found) throw new Error('no calendar day is marked with the monthsary')
+    await P.ctx.close()
+  })
+
+  await scenario('Monthsary challenges unlock around the date, are completed once each, and lock again later', async () => {
+    const P = await openDevice(pia, { name: 'Pia' })
+
+    // occasion is today
+    await backend.db.query(`update pairplay.couples set anniversary = (current_date - interval '4 months')::date where id = (select couple_id from pairplay.couple_members where user_id = $1 and left_at is null)`, [pia.id])
+    await P.page.goto(`${base}/challenges`)
+    await wait(P.page, 'month monthsary')
+    await wait(P.page, 'Open now')
+    await shot(P, '53-challenges-monthsary')
+    await click(P.page, 'Mark complete')                                              // the first card on the page is a special challenge
+    await wait(P.page, 'Mark as complete')
+    await click(P.page, 'Complete ✨')
+    await wait(P.page, 'Completed ✓')
+
+    // occasion far away: shown but locked
+    await backend.db.query(`update pairplay.couples set anniversary = (current_date - interval '4 months' + interval '12 days')::date where id = (select couple_id from pairplay.couple_members where user_id = $1 and left_at is null)`, [pia.id])
+    await P.page.goto(`${base}/challenges`)
+    await wait(P.page, 'Special challenges unlock 3 days before')
+    await gone(P.page, 'Open now', 300)
+
+    // no anniversary: invitation to set one
+    await backend.db.query(`update pairplay.couples set anniversary = null where id = (select couple_id from pairplay.couple_members where user_id = $1 and left_at is null)`, [pia.id])
+    await P.page.goto(`${base}/challenges`)
+    await wait(P.page, 'Set our anniversary')
+    await shot(P, '54-challenges-no-anniversary')
+    await P.ctx.close()
+  })
+
+  await scenario('Anniversary challenges: the year count and the special set are shown on the day', async () => {
+    await backend.db.query(`update pairplay.couples set anniversary = (current_date - interval '2 years')::date where id = (select couple_id from pairplay.couple_members where user_id = $1 and left_at is null)`, [pia.id])
+    const P = await openDevice(pia, { name: 'Pia' })
+    await P.page.goto(`${base}/challenges`)
+    await wait(P.page, 'Happy 2-year anniversary')
+    await wait(P.page, 'Open now')
+    const all = await P.page.evaluate(() => /Letter to future us|Write a letter to future us|Renew your promises/i.test(document.body.innerText))
+    if (!all) throw new Error('anniversary challenges are not listed')
+    await shot(P, '55-challenges-anniversary')
+    await P.ctx.close()
+  })
+}
