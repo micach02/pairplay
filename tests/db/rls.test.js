@@ -36,6 +36,29 @@ describe('row level security & privileges', () => {
       expect(await alice.q(`select 1 from pairplay.profiles where id = $1`, [cara.uid])).toHaveLength(0)
       expect(await eve.q(`select 1 from pairplay.profiles where id <> $1`, [eve.uid])).toHaveLength(0)
     })
+    it('give a partner the bio and join date to show on their profile page, and nobody else', async () => {
+      await bob.q(`update pairplay.profiles set bio = 'Coffee and bad puns', preferred_name = 'Bobby' where id = auth.uid()`)
+      const seen = await alice.q(`select display_name, preferred_name, bio, created_at from pairplay.profiles where id = $1`, [bob.uid])
+      expect(seen).toMatchObject([{ display_name: 'Bob', preferred_name: 'Bobby', bio: 'Coffee and bad puns' }])
+      expect(seen[0].created_at).toBeTruthy()
+      // the partner's join date in the shared space is readable too
+      const joined = await alice.q(`select joined_at from pairplay.couple_members where user_id = $1`, [bob.uid])
+      expect(joined).toHaveLength(1)
+      // a stranger, another couple and a loner see nothing of Bob's profile
+      for (const other of [cara, dan, eve]) {
+        expect(await other.q(`select bio from pairplay.profiles where id = $1`, [bob.uid])).toEqual([])
+      }
+    })
+    it('stop being visible once the couple is unlinked', async () => {
+      const x = client(db, await createUser(db, 'Xan'))
+      const y = client(db, await createUser(db, 'Yui'))
+      await pairUsers(x, y)
+      await y.q(`update pairplay.profiles set bio = 'secret about me' where id = auth.uid()`)
+      expect(await x.q(`select bio from pairplay.profiles where id = $1`, [y.uid])).toMatchObject([{ bio: 'secret about me' }])
+      await x.rpc('unlink_couple', { p_erase_shared: false })
+      expect(await x.q(`select bio from pairplay.profiles where id = $1`, [y.uid])).toEqual([])
+      expect(await y.q(`select bio from pairplay.profiles where id = $1`, [x.uid])).toEqual([])
+    })
     it('cannot be edited by someone else', async () => {
       await alice.q(`update pairplay.profiles set display_name = 'Hacked' where id = $1`, [bob.uid])
       expect((await bob.q(`select display_name from pairplay.profiles where id = auth.uid()`))[0].display_name).toBe('Bob')

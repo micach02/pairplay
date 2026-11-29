@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, CheckCheck, Mail, Send, SmilePlus, Star, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import RequireCouple from '@/components/couple/RequireCouple'
 import Button from '@/components/common/Button'
 import Avatar from '@/components/common/Avatar'
@@ -102,8 +103,10 @@ function NotesContent() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col">
       <header className="mb-4 flex items-center gap-3 rounded-3xl border border-primary-100/70 bg-white p-4 shadow-soft">
-        <Avatar name={shownName(partner)} src={partner?.avatar_url} size="md" online={partnerOnline} className="sm:hidden" />
-        <Avatar name={shownName(partner)} src={partner?.avatar_url} size="lg" online={partnerOnline} className="hidden sm:inline-flex" />
+        <Link to="/profile/partner" aria-label={`View ${shownName(partner)}'s profile`} className="shrink-0 rounded-full transition-transform hover:scale-105">
+          <Avatar name={shownName(partner)} src={partner?.avatar_url} size="md" online={partnerOnline} className="sm:hidden" />
+          <Avatar name={shownName(partner)} src={partner?.avatar_url} size="lg" online={partnerOnline} className="hidden sm:inline-flex" />
+        </Link>
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-2 whitespace-nowrap text-2xl leading-tight"><Mail className="h-5 w-5 text-primary-600" aria-hidden /> Love notes</h1>
           <p className="line-clamp-1 text-sm text-ink-soft">

@@ -37,7 +37,7 @@ function PartnerChip({ compact = false }) {
   const tone = status === 'connected' ? (partnerOnline ? 'green' : 'gray') : status === 'invitation_pending' ? 'amber' : 'purple'
   const label = statusLabel(status, partnerOnline)
   return (
-    <Link to={status === 'connected' ? '/dashboard' : '/pair'} className="rounded-full focus-visible:outline-offset-4" aria-label={`Pairing status: ${label}`}>
+    <Link to={status === 'connected' ? '/profile/partner' : '/pair'} className="rounded-full focus-visible:outline-offset-4" aria-label={`Pairing status: ${label}`} title={status === 'connected' ? `View ${shownName(partner)}'s profile` : undefined}>
       <Badge tone={tone} className={cn('whitespace-nowrap py-1.5', compact && 'max-w-[7.5rem] text-[0.7rem]')}>
         <span className={cn('h-2 w-2 rounded-full', tone === 'green' ? 'bg-success' : tone === 'gray' ? 'bg-gray-400' : tone === 'amber' ? 'bg-warning' : 'bg-primary-500')} aria-hidden />
         <span className={cn(compact && 'truncate')}>

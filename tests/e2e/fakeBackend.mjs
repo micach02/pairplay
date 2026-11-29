@@ -134,6 +134,13 @@ export async function startBackend() {
     if (table && u) {
       const single = /pgrst\.object/.test(req.headers()['accept'] || '')
       const c = client(db, uid)
+      if (table[1] === 'profiles' && req.method() === 'PATCH') {                          // the user edits their own profile (RLS + column grants apply)
+        const body = JSON.parse(req.postData() || '{}')
+        const keys = Object.keys(body).filter((k) => ['display_name', 'preferred_name', 'avatar_url', 'bio'].includes(k))
+        const sets = keys.map((k, i) => `${k} = $${i + 1}`).join(', ')
+        const rows = await c.q(`update pairplay.profiles set ${sets} where id = auth.uid() returning id, display_name, preferred_name, avatar_url, bio, role, created_at`, keys.map((k) => body[k]))
+        return json(200, single ? rows[0] : rows)
+      }
       if (table[1] === 'profiles') {
         const rows = await c.q(`select id, display_name, preferred_name, avatar_url, bio, role, created_at from pairplay.profiles where id = auth.uid()`)
         return json(200, single ? rows[0] : rows)
@@ -163,7 +170,7 @@ export async function startBackend() {
         } else if (table[1] === 'couple_members' && sel.includes('couples!inner')) {
           rows = await c.q(`select m.couple_id, m.role, to_jsonb(cp) as couples from pairplay.couple_members m join pairplay.couples cp on cp.id = m.couple_id where m.user_id = auth.uid() and m.left_at is null`)
         } else if (table[1] === 'couple_members') {
-          rows = await c.q(`select m.user_id, m.role, jsonb_build_object('id', p.id, 'display_name', p.display_name, 'preferred_name', p.preferred_name, 'avatar_url', p.avatar_url) as profiles
+          rows = await c.q(`select m.user_id, m.role, m.joined_at, jsonb_build_object('id', p.id, 'display_name', p.display_name, 'preferred_name', p.preferred_name, 'avatar_url', p.avatar_url, 'bio', p.bio, 'created_at', p.created_at) as profiles
                               from pairplay.couple_members m join pairplay.profiles p on p.id = m.user_id where m.couple_id = $1 and m.left_at is null`, [eq('couple_id')])
         } else if (table[1] === 'couple_invitations') {
           rows = await c.q(`select code, expires_at from pairplay.couple_invitations where couple_id = $1 and status = 'pending' and expires_at > now()`, [eq('couple_id')])

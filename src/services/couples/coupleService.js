@@ -1,7 +1,7 @@
 import { db, rpc, unwrap } from '@/services/supabase/client'
 import { softError } from '@/utils/errors'
 
-const PROFILE_COLS = 'id, display_name, preferred_name, avatar_url'
+const PROFILE_COLS = 'id, display_name, preferred_name, avatar_url, bio, created_at'
 
 /** The caller's active couple (pending or active) with both members' profiles. */
 export async function fetchCouple(userId) {
@@ -16,7 +16,7 @@ export async function fetchCouple(userId) {
   if (!row) return null
 
   const members = unwrap(
-    await db().from('couple_members').select(`user_id, role, profiles(${PROFILE_COLS})`).eq('couple_id', row.couple_id).is('left_at', null),
+    await db().from('couple_members').select(`user_id, role, joined_at, profiles(${PROFILE_COLS})`).eq('couple_id', row.couple_id).is('left_at', null),
   )
   const invitation = unwrap(
     await db()
@@ -30,7 +30,7 @@ export async function fetchCouple(userId) {
   return {
     ...row.couples,
     myRole: row.role,
-    members: members.map((m) => ({ ...m.profiles, role: m.role })),
+    members: members.map((m) => ({ ...m.profiles, role: m.role, joined_at: m.joined_at })),
     invitation,
   }
 }

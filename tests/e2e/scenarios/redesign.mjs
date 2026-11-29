@@ -100,7 +100,7 @@ export default async function redesignScenarios({ backend, PORT, openDevice, wai
     await L.page.$eval('input[name="preferred_name"]', (el) => { el.focus(); el.select() })
     await L.page.keyboard.type('Lia-bear')
     await L.page.waitForFunction(() => [...document.querySelectorAll('p')].some((p) => p.innerText.trim() === 'Lia-bear'), { timeout: 5000 })
-    await wait(L.page, 'You have unsaved changes')
+    await wait(L.page, 'Unsaved changes')
     await shot(L, '77-profile')
     await L.ctx.close()
   })
@@ -129,7 +129,7 @@ export default async function redesignScenarios({ backend, PORT, openDevice, wai
 
   await scenario('No main page scrolls sideways on a phone', async () => {
     const M = await openDevice(lia, { mobile: true, name: 'Lia-m' })
-    const routes = ['/dashboard', '/daily', '/notes', '/challenges', '/calendar', '/favorites', '/notifications', '/pair', '/profile', '/settings', '/games', '/games/would-you-rather', '/memories']
+    const routes = ['/dashboard', '/daily', '/notes', '/challenges', '/calendar', '/favorites', '/notifications', '/pair', '/profile', '/profile/partner', '/settings', '/games', '/games/would-you-rather', '/memories']
     const bad = []
     for (const r of routes) {
       await M.page.goto(base + r)
@@ -138,5 +138,85 @@ export default async function redesignScenarios({ backend, PORT, openDevice, wai
     }
     if (bad.length) throw new Error('horizontal scrolling on a phone: ' + bad.join(', '))
     await M.ctx.close()
+  })
+
+  // ------------------------------------------------------------------------------------------------ partner profile
+  await scenario('Partner profile: switcher, their bio and details, entry points, and nothing private', async () => {
+    await db.query(`update pairplay.profiles set bio = 'Sunsets, pancakes and terrible puns', preferred_name = 'Kitty' where id = $1`, [kit.id])
+    const L = await openDevice(lia, { name: 'Lia-partner' })
+    await L.page.goto(`${base}/profile`)
+    await wait(L.page, 'My profile')
+    await wait(L.page, "Kitty's profile")                                              // the "You | partner" switcher
+    await click(L.page, "Kitty's profile")
+    await wait(L.page, 'Your partner')
+    await wait(L.page, 'Sunsets, pancakes and terrible puns')
+    await wait(L.page, 'also Kit')                                                     // display name next to the nickname
+    await wait(L.page, 'On PairPlay since')
+    await wait(L.page, 'days with you')
+    await wait(L.page, 'You & Kitty')
+    await wait(L.page, 'Send a love note')
+    if (!L.page.url().endsWith('/profile/partner')) throw new Error('unexpected url ' + L.page.url())
+    const body = await text(L.page)
+    if (/kit@example\.com/i.test(body)) throw new Error("the partner's email is shown on their profile page")
+    await shot(L, '78-partner-profile')
+
+    // other ways in: the top-bar partner chip, the notes header avatar, the couple page
+    await L.page.goto(`${base}/dashboard`)
+    await wait(L.page, 'Featured games')
+    const chip = await L.page.$eval('a[aria-label^="Pairing status"]', (a) => a.getAttribute('href'))
+    if (chip !== '/profile/partner') throw new Error('top-bar chip goes to ' + chip)
+    await L.page.goto(`${base}/notes`)
+    await L.page.waitForSelector('a[href="/profile/partner"][aria-label^="View"]', { timeout: 15000 })
+    await L.page.goto(`${base}/pair`)
+    await wait(L.page, 'Couple details')
+    const hrefs = await L.page.$$eval('a', (as) => as.filter((a) => /View profile/.test(a.innerText)).map((a) => a.getAttribute('href')))
+    if (JSON.stringify(hrefs.sort()) !== JSON.stringify(['/profile', '/profile/partner'])) throw new Error('members links: ' + hrefs.join(','))
+    await L.ctx.close()
+
+    // and from Kit's side, Lia is the partner
+    await db.query(`update pairplay.profiles set bio = 'Tea, tabletop games and long walks' where id = $1`, [lia.id])
+    const K = await openDevice(kit, { mobile: true, name: 'Kit-partner' })
+    await K.page.goto(`${base}/profile/partner`)
+    await wait(K.page, 'Tea, tabletop games and long walks')
+    await wait(K.page, 'Lia')
+    if (await sideways(K.page)) throw new Error('partner profile scrolls sideways on a phone')
+    await shot(K, '79-partner-profile-mobile')
+    await K.ctx.close()
+  })
+
+  await scenario('Partner profile is locked while the invitation is pending, and the switcher stays hidden', async () => {
+    const pearl = await backend.user('Pearl')
+    await pearl.c.rpc('create_couple', { p_name: 'Just me for now' })
+    await pearl.c.rpc('create_invitation')
+    const P = await openDevice(pearl, { name: 'Pearl' })
+    await P.page.goto(`${base}/profile/partner`)
+    await wait(P.page, 'unlocks when your partner joins')
+    await P.page.goto(`${base}/profile`)
+    await wait(P.page, 'Your profile')
+    if (await P.page.$('nav[aria-label="Profiles"]')) throw new Error('the profile switcher should be hidden without a connected partner')
+    await P.ctx.close()
+  })
+
+  await scenario('My profile: completeness nudges and an unsaved-changes bar you can discard', async () => {
+    const quinn = await backend.user('Quinn')
+    const Q = await openDevice(quinn, { name: 'Quinn' })
+    await Q.page.goto(`${base}/profile`)
+    await wait(Q.page, 'Make it yours')
+    await wait(Q.page, '0%')
+    await wait(Q.page, 'Add a photo')
+    await Q.page.waitForSelector('textarea')
+    await Q.page.type('textarea', 'Hello there')
+    await wait(Q.page, 'Unsaved changes')
+    await wait(Q.page, '11/280')                                                       // bio counter
+    await shot(Q, '80-profile-unsaved')
+    await click(Q.page, 'Discard')
+    await Q.page.waitForFunction(() => !document.body.innerText.includes('Unsaved changes'), { timeout: 5000 })
+    if ((await Q.page.$eval('textarea', (el) => el.value)) !== '') throw new Error('Discard did not clear the edit')
+    // save for real: the bar goes away and the nudge for the bio is ticked
+    await Q.page.type('textarea', 'Now with a bio')
+    await click(Q.page, 'Save changes')
+    await wait(Q.page, 'Profile saved')
+    await Q.page.waitForFunction(() => document.body.innerText.includes('33%'), { timeout: 8000 })
+    await Q.ctx.close()
   })
 }

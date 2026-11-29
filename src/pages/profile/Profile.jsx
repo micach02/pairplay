@@ -2,24 +2,29 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CalendarDays, Camera, Eye, Heart, Mail, Trash2 } from 'lucide-react'
+import { Check, CalendarDays, Camera, Eye, Flame, Gamepad2, Heart, Mail, Sparkles, Trash2 } from 'lucide-react'
 import Avatar from '@/components/common/Avatar'
 import Button from '@/components/common/Button'
 import Input, { Textarea } from '@/components/common/Input'
-import { Card } from '@/components/common/Display'
+import { Card, ProgressBar } from '@/components/common/Display'
+import ProfileTabs from '@/components/profile/ProfileTabs'
 import { useAuth, shownName } from '@/contexts/AuthContext'
 import { useCouple } from '@/contexts/CoupleContext'
 import { useToast } from '@/contexts/ToastContext'
+import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useMisc'
+import { fetchStreak } from '@/services/couples/activityService'
+import { fetchCoupleStats } from '@/services/games/gameService'
 import { uploadAvatar } from '@/services/auth/authService'
 import { profileSchema } from '@/utils/validation'
 import { friendlyError } from '@/utils/errors'
-import { formatDate } from '@/utils/dates'
+import { daysTogether, formatDate } from '@/utils/dates'
+import { cn } from '@/utils/cn'
 
 export default function Profile() {
   useDocumentTitle('Profile')
   const { user, profile, updateProfile } = useAuth()
-  const { couple, partner, refresh } = useCouple()
+  const { couple, partner, isConnected, refresh } = useCouple()
   const toast = useToast()
   const fileRef = useRef(null)
   const [uploading, setUploading] = useState(false)
@@ -28,12 +33,21 @@ export default function Profile() {
     register,
     handleSubmit,
     watch,
+    reset,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
     resolver: zodResolver(profileSchema),
     values: { display_name: profile?.display_name ?? '', preferred_name: profile?.preferred_name ?? '', bio: profile?.bio ?? '' },
   })
   const live = watch()
+  const stats = useAsync(fetchCoupleStats, [couple?.id], { enabled: isConnected })
+  const streak = useAsync(fetchStreak, [couple?.id], { enabled: isConnected })
+  const steps = [
+    { key: 'photo', label: 'Add a photo', done: Boolean(profile?.avatar_url), to: '#avatar-file' },
+    { key: 'name', label: 'Choose what your partner calls you', done: Boolean(profile?.preferred_name?.trim()), to: '#preferred_name' },
+    { key: 'bio', label: 'Write a short bio', done: Boolean(profile?.bio?.trim()), to: '#bio' },
+  ]
+  const doneCount = steps.filter((x) => x.done).length
   const previewName = (live.preferred_name || live.display_name || '').trim() || 'You'
 
   const save = async (v) => {
@@ -63,7 +77,9 @@ export default function Profile() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6 pb-24">
+      <ProfileTabs />
+
       <section className="overflow-hidden rounded-4xl bg-white shadow-soft" aria-label="Your profile">
         <div className="relative h-28 overflow-hidden bg-brand-gradient sm:h-32">
           <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-white/10" aria-hidden />
@@ -103,18 +119,57 @@ export default function Profile() {
         <p className="px-6 pb-4 text-xs text-ink-soft">JPG, PNG or WebP, up to 2 MB. Profile photos are visible to anyone with the link.</p>
       </section>
 
+      {doneCount < steps.length && (
+        <Card className="border-primary-200 bg-soft-gradient" aria-label="Profile completeness">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg">Make it yours</h2>
+            <span className="text-sm font-extrabold text-primary-700">{Math.round((doneCount / steps.length) * 100)}%</span>
+          </div>
+          <ProgressBar value={doneCount} max={steps.length} label="Profile completeness" className="mt-2" />
+          <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+            {steps.map((x) => (
+              <li key={x.key}>
+                <a href={x.to} onClick={(e) => { e.preventDefault(); document.querySelector(x.to)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (x.key !== 'photo') document.querySelector(x.to)?.focus({ preventScroll: true }) }} className={cn('flex items-center gap-2 rounded-2xl p-2.5 text-xs font-bold', x.done ? 'bg-success-soft/70 text-success-deep' : 'bg-white text-ink shadow-soft hover:bg-primary-50')}>
+                  <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full', x.done ? 'bg-success text-white' : 'border border-dashed border-primary-300 text-primary-600')} aria-hidden>{x.done ? <Check className="h-3.5 w-3.5" /> : <Sparkles className="h-3 w-3" />}</span>
+                  <span className={x.done ? 'line-through decoration-success/40' : ''}>{x.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {isConnected && (
+        <section aria-label="Your PairPlay story">
+          <h2 className="mb-3 text-xl">Your PairPlay story</h2>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              [CalendarDays, profile?.created_at ? Math.max(0, daysTogether(profile.created_at)) : 0, 'days on PairPlay'],
+              [Flame, streak.data?.current ?? 0, 'day streak'],
+              [Gamepad2, stats.data?.games_played ?? 0, 'games played'],
+              [Sparkles, stats.data?.challenges_completed ?? 0, 'challenges done'],
+            ].map(([Icon, value, label]) => (
+              <li key={label} className="rounded-3xl bg-white p-4 text-center shadow-soft">
+                <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-primary-600"><Icon className="h-[1.1rem] w-[1.1rem]" aria-hidden /></span>
+                <p className="mt-2 text-2xl font-extrabold tabular-nums">{value}</p>
+                <p className="text-xs font-bold leading-tight text-ink-soft">{label}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <Card>
         <h2 className="text-lg">Your details</h2>
-        <form onSubmit={handleSubmit(save)} className="mt-4 space-y-4" noValidate>
+        <form id="profile-form" onSubmit={handleSubmit(save)} className="mt-4 space-y-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Display name" error={errors.display_name?.message} {...register('display_name')} />
-            <Input label="Preferred name" hint="What your partner calls you. Shown instead of your display name." error={errors.preferred_name?.message} {...register('preferred_name')} />
+            <Input id="preferred_name" label="Preferred name" hint="What your partner calls you. Shown instead of your display name." error={errors.preferred_name?.message} {...register('preferred_name')} />
           </div>
-          <Textarea label="About you" rows={3} maxLength={280} placeholder="A line about you…" error={errors.bio?.message} {...register('bio')} />
+          <Textarea id="bio" label="About you" rows={3} maxLength={280} placeholder="A line about you…" hint={`${live.bio?.length ?? 0}/280. Your partner can read this.`} error={errors.bio?.message} {...register('bio')} />
           <Input label="Email" value={user?.email ?? ''} readOnly disabled hint="Your email is managed through sign-in." />
           <div className="flex items-center gap-3">
             <Button type="submit" loading={isSubmitting} disabled={!isDirty}>Save profile</Button>
-            {isDirty && <span className="text-xs font-bold text-warning-deep">You have unsaved changes</span>}
           </div>
         </form>
       </Card>
@@ -138,6 +193,26 @@ export default function Profile() {
           </span>
           <span className="text-sm font-bold text-primary-700">Manage →</span>
         </Link>
+      )}
+      {couple && partner && isConnected && (
+        <Link to="/profile/partner" className="flex items-center justify-between gap-3 rounded-3xl border border-blush-200 bg-gradient-to-r from-blush-50 to-white p-4 shadow-soft hover:brightness-[0.98]">
+          <span className="flex items-center gap-3">
+            <Avatar name={shownName(partner)} src={partner.avatar_url} size="md" />
+            <span>
+              <span className="block font-extrabold">{shownName(partner)}'s profile</span>
+              <span className="block text-sm text-ink-soft">See how they appear to you</span>
+            </span>
+          </span>
+          <span className="text-sm font-bold text-blush-700">View →</span>
+        </Link>
+      )}
+
+      {isDirty && (
+        <div role="region" aria-label="Unsaved changes" className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-xl items-center gap-2 rounded-3xl border border-primary-200 bg-white p-3 shadow-card md:bottom-6">
+          <p className="flex-1 px-2 text-sm font-extrabold">Unsaved changes</p>
+          <Button variant="ghost" size="sm" onClick={() => reset()} disabled={isSubmitting}>Discard</Button>
+          <Button size="sm" variant="love" type="submit" form="profile-form" loading={isSubmitting}>Save changes</Button>
+        </div>
       )}
     </div>
   )

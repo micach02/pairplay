@@ -302,6 +302,7 @@ function ConnectedPanel() {
                 <p className="font-extrabold">{shownName(m)}{m.id === me.id && <span className="ml-1 text-xs font-bold text-ink-soft">(you)</span>}</p>
                 <p className="text-xs font-semibold text-ink-soft">{m.role === 'owner' ? 'Created the space' : 'Joined by invitation'}</p>
               </div>
+              <Link to={m.id === me.id ? '/profile' : '/profile/partner'} className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-primary-700 hover:bg-white">View profile</Link>
             </li>
           ))}
         </ul>
