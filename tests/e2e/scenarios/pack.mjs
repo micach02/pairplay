@@ -12,14 +12,14 @@ export default async function packScenarios({ backend, PORT, openDevice, wait, c
   await scenario('Library: Bisaya shelf is shown, adults-only games are opt-in, and the 18+ start is consent-gated', async () => {
     const Z = await openDevice(zoe, { name: 'Lito' })
     await Z.page.goto(`${base}/games`)
-    await wait(Z.page, 'Mga dula nga Bisaya-style')
-    const visible = await Z.page.evaluate(() => /Init: Pili-a Ta|Init: Tinuod o Hagit/.test(document.body.innerText))
+    await wait(Z.page, 'Fiesta, videoke, lechon')
+    const visible = await Z.page.evaluate(() => /Init: Would You Rather|Init: Truth or Dare/.test(document.body.innerText))
     if (visible) throw new Error('adults-only games visible before opting in')
     await shot(Z, '35-library-bisaya-rails')
     await Z.page.evaluate(() => document.querySelector('button[role=switch]').click()) // opt in on this device
-    await wait(Z.page, 'Init: Tinuod o Hagit')
+    await wait(Z.page, 'Init: Truth or Dare')
     await shot(Z, '36-library-18plus-optin')
-    await Z.page.goto(`${base}/games/init-pili-a`)
+    await Z.page.goto(`${base}/games/init-wyr`)
     await wait(Z.page, '18+ adults only')
     await wait(Z.page, 'We are both 18+')
     const startDisabled = () => Z.page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /Create room|Start game/.test(b.innerText))?.disabled)
@@ -30,28 +30,29 @@ export default async function packScenarios({ backend, PORT, openDevice, wait, c
     await Z.ctx.close()
   })
 
-  await scenario('Bisaya game: English hints show under questions and can be hidden; 18+ rooms warn the person who joins', async () => {
-    const { code } = await zoe.c.rpc('create_room', { p_game_id: await gameId(backend.db, 'pili-a-bisaya'), p_mode: 'together', p_guest_name: 'Mina', p_settings: { rounds: 3 } })
+  await scenario('Bisaya game: tips show under questions and can be hidden; 18+ rooms warn the person who joins', async () => {
+    await backend.db.query(`update pairplay.game_questions set hint = 'Kamayan = eating with your hands.' where game_id = (select id from pairplay.games where slug = 'wyr-bisaya')`)  // make a tip deterministic
+    const { code } = await zoe.c.rpc('create_room', { p_game_id: await gameId(backend.db, 'wyr-bisaya'), p_mode: 'together', p_guest_name: 'Mina', p_settings: { rounds: 3 } })
     const Z = await openDevice(zoe, { mobile: true, name: 'Lito-bisaya' })
     await Z.page.goto(`${base}/room/${code}`)
     await wait(Z.page, 'Together mode')
     await click(Z.page, 'Start game')
     for (let i = 0; i < 5; i++) {                      // the gate animates in; retry if a click lands on the exiting phase
       await click(Z.page, "I'm Lito")
-      try { await wait(Z.page, 'Unsay imong pilion', 3000); break } catch { /* retry */ }
+      try { await wait(Z.page, 'Would you rather', 3000); break } catch { /* retry */ }
     }
-    await wait(Z.page, 'Unsay imong pilion')
-    await Z.page.waitForSelector('p.italic', { timeout: 8000 }) // the English hint
-    await shot(Z, '38-bisaya-question-with-hint')
+    await wait(Z.page, 'Would you rather')
+    await Z.page.waitForSelector('p.italic', { timeout: 8000 }) // the tip
+    await shot(Z, '38-bisaya-question-with-tip')
     await Z.page.evaluate(() => localStorage.setItem('pp_hints', 'false'))
     await Z.page.reload()
     await wait(Z.page, 'Pass the phone to')          // a reload re-hides the screen (pass-the-phone gate)
     await click(Z.page, "I'm Lito")
-    await wait(Z.page, 'Unsay imong pilion')
-    if (await Z.page.evaluate(() => Boolean(document.querySelector('p.italic')))) throw new Error('hint still visible after turning hints off')
+    await wait(Z.page, 'Would you rather')
+    if (await Z.page.evaluate(() => Boolean(document.querySelector('p.italic')))) throw new Error('tip still visible after turning tips off')
     await Z.ctx.close()
 
-    const room = await zoe.c.rpc('create_room', { p_game_id: await gameId(backend.db, 'init-pili-a'), p_mode: 'ldr', p_settings: { rounds: 3 } })
+    const room = await zoe.c.rpc('create_room', { p_game_id: await gameId(backend.db, 'init-wyr'), p_mode: 'ldr', p_settings: { rounds: 3 } })
     const M = await openDevice(max, { mobile: true, name: 'Mina-18' })
     await M.page.goto(`${base}/room/${room.code}`)
     await wait(M.page, 'Adults-only game (18+)')
@@ -59,19 +60,13 @@ export default async function packScenarios({ backend, PORT, openDevice, wait, c
     await M.ctx.close()
   })
 
-  await scenario('Language toggle switches labels to Bisaya and back; the onboarding checklist guides a new user and can be dismissed', async () => {
+  await scenario('The onboarding checklist guides a new user and can be dismissed', async () => {
     const nova = await backend.user('Nova')
     const N = await openDevice(nova, { name: 'Nova' })
     await N.page.goto(`${base}/dashboard`)
     await wait(N.page, 'Getting started')
     await wait(N.page, 'Create your couple space')
     await shot(N, '40-dashboard-new-user')
-    await N.page.evaluate(() => document.querySelector('button[aria-label="Switch labels to Bisaya"]').click())
-    await wait(N.page, 'Mga Dula')
-    await wait(N.page, 'Dula ta')
-    await shot(N, '41-bisaya-labels')
-    await N.page.evaluate(() => document.querySelector('button[aria-label="Switch labels to English"]').click())
-    await wait(N.page, 'Play together')
     await N.page.evaluate(() => document.querySelector('button[aria-label="Hide getting started"]').click())
     await N.page.reload()
     await wait(N.page, 'Play together')

@@ -5,8 +5,8 @@ A private web playground for couples — long-distance or on the same couch. Ans
 - **Long-distance mode** — two accounts, two devices, one live room. Synchronized questions, hidden answers until reveal, turns, timers, reactions, presence, reconnection.
 - **Together mode** — pass-the-phone on one device, no second account needed.
 - **21 games** — the 10 classics (Who Knows Who Better?, Would You Rather?, Truth or Dare, Couple Trivia, Memory Lane, This or That, Deep Talk, Couple Challenges, Guess My Answer, Love Language Quiz) **plus 11 new ones**:
-  - **Bisaya & Pinoy 🌴** — *Pili-a Ta!*, *Kani o Kana?*, *Tanong: Pinoy Trivia*, *Unsa Ni? (Bisaya words)*, *Pangutana sa Kasing-kasing*, *Handumanan*, *Tinuod o Hagit*. Questions are in Bisaya with an **English hint underneath** so a partner who doesn't speak it can join in (hide hints in Settings).
-  - **Init 🔥 (18+)** — *Pili-a Ta*, *Tinuod o Hagit*, *Kilala Ko Ka?*, *Kani o Kana?* in flirty/playful style, **never explicit**. Hidden until a couple opts in on that device, started only after an "we are both 18+ and comfortable" confirmation, announced to a partner who joins by link, excluded from "Quick game", and every question can be skipped.
+  - **Bisaya & Pinoy 🌴** — Visayan *behavior and culture*, written in plain English: *Would You Rather: Bisaya Edition*, *This or That: Pinoy Edition*, *Pinoy & Visayas Trivia*, *Fiesta Truth or Dare*, *Pamilya & Pangarap* (deep talk), *Our Story, Bisaya Style* and *How Well Do You Know Me? Bisaya Edition*. Think fiesta, videoke, lechon, big families, pasalubong, harana and Cebu/Bohol/Siargao trips. Short **tips** under some questions explain local terms (kamayan, pasalubong…); hide them in Settings.
+  - **Init 🔥 (18+)** — *Would You Rather*, *Truth or Dare*, *Guess Me* and *This or That* in a flirty/playful style ("init" means hot in Bisaya), **never explicit**. Hidden until a couple opts in on that device, started only after an "we are both 18+ and comfortable" confirmation, announced to a partner who joins by link, excluded from "Quick game", and every question can be skipped.
 - **Couple space** — daily question, love notes, memories (private photos), calendar & reminders, streak (a missed day never punishes), badges, friendly scoreboard.
 - **Admin panel** — manage games, categories, questions, challenges, daily questions, reports.
 
@@ -38,7 +38,7 @@ npm run dev               # http://localhost:5173
 
 1. **Create a project** (or use your existing one) at supabase.com. If it holds production data, take a backup / try it on a branch first.
 2. **Run the SQL** in order (SQL Editor, or `supabase db push`): `supabase/migrations/20240101000001_core.sql` → … → `…000008_bisaya_pinoy_pack.sql`, then `supabase/seed.sql`.
-   - **Already installed migrations 1-7?** Just run **`20240101000008_bisaya_pinoy_pack.sql`**. It is additive and idempotent (safe to run twice): it adds a `hint` column, two categories, 11 games (~250 questions), 12 challenges and 18 daily questions, and updates `get_room_state` to return hints.
+   - **Already installed migrations 1-7?** Just run **`20240101000008_bisaya_pinoy_pack.sql`**. It is additive and idempotent (safe to run twice): it adds an optional `hint` (tip) column, two categories, 11 games (~250 questions), 13 challenges and 18 daily questions, and updates `get_room_state` to return tips. If you ran an earlier draft of this migration (the one written in the Bisaya *language*), re-running this version automatically **retires** those games, challenges and daily questions (deactivates them, keeping any past results).
    > Files with the same timestamp prefix as your existing migrations can conflict in the CLI migration history. If you already use `supabase db push`, rename these files with timestamps newer than your latest migration.
 3. **Expose the schema** *(required)*: Dashboard → **Project Settings → API → Exposed schemas** → add **`pairplay`** (keep `public`). Without this the API returns "schema must be one of…". With the CLI, add it to `[api] schemas` in `supabase/config.toml`.
 4. **Auth → Providers**: Email is on by default. Enabling **Confirm email** is recommended (the app has a verify-email screen and resend).
@@ -133,9 +133,9 @@ Coverage of the 15 required scenarios: register/login redirect guard, couple cre
 
 ## 7. Bisaya flavor & content notes
 
-- **UI labels**: a one-tap **EN / Bisaya** toggle in the top bar (and in Settings) switches menus, dashboard actions and game buttons to Bisaya (`src/data/strings.js`). It is stored on the device; English is the default and the fallback.
-- **Hints**: `game_questions.hint` holds the English translation shown under Bisaya prompts; admins can edit it in the question editor.
-- ⚠️ **Please have a native Bisaya speaker review the Bisaya text** (questions in `supabase/migrations/…000008…`, UI strings in `src/data/strings.js`). It was written to be natural and everyday, but regional usage varies and I can't guarantee every phrasing. Trivia facts (festivals, places, food) were chosen to be well-known, but double-check them too.
+- The pack captures Visayan **behavior and culture** (fiesta, videoke, lechon, family-first values, pasalubong, harana, island trips), **in English**. A few local words appear naturally and are explained by short tips.
+- `game_questions.hint` holds the optional tip; admins can edit it in the question editor. Players can hide tips in **Settings**.
+- Please skim the content (`supabase/migrations/…000008…`) for anything that doesn't match how *your* family or region would say or do it, and double-check the trivia facts. Cultural details vary by province.
 - Emoji choice: flag emoji don't render on Windows, so 🌴 is used instead of 🇵🇭.
 
 ## 8. Design notes

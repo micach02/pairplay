@@ -162,7 +162,7 @@ export default function GameDetails() {
         <div className="p-5 sm:p-8">
           <div className="flex flex-wrap items-center gap-2">
             {naughty && <Badge tone="red" icon={Flame} className="bg-rose-600 text-white">18+ adults only</Badge>}
-            {isBisaya(g) && <Badge tone="amber">🌴 Bisaya-style</Badge>}
+            {isBisaya(g) && <Badge tone="amber">🌴 Bisaya & Pinoy</Badge>}
             {g.category && <Badge>{g.category.icon} {g.category.name}</Badge>}
             <Badge tone={g.difficulty === 'easy' ? 'green' : g.difficulty === 'medium' ? 'amber' : 'pink'}>{g.difficulty}</Badge>
             <Badge tone="gray" icon={Users}>{g.min_players === g.max_players ? g.max_players : `${g.min_players}–${g.max_players}`} players</Badge>
@@ -186,7 +186,7 @@ export default function GameDetails() {
             {isBisaya(g) && (
               <p className="mt-3 flex items-start gap-2 rounded-2xl bg-warning-soft p-3 text-sm font-semibold text-warning-deep">
                 <Languages className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                <span>Questions are in Bisaya, with an English hint underneath so your partner can follow along. You can hide hints in <Link to="/settings" className="underline">Settings</Link>.</span>
+                <span>Made with Visayan flavor. Short tips under some questions explain local terms like kamayan or pasalubong. You can hide tips in <Link to="/settings" className="underline">Settings</Link>.</span>
               </p>
             )}
           </Card>

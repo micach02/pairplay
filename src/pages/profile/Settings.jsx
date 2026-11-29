@@ -4,13 +4,12 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Bell, KeyRound, Languages, LogOut, Settings as SettingsIcon, ShieldAlert, Volume2 } from 'lucide-react'
 import Button from '@/components/common/Button'
-import Input, { Select, Toggle } from '@/components/common/Input'
+import Input, { Toggle } from '@/components/common/Input'
 import { Card, PageHeader } from '@/components/common/Display'
 import Modal from '@/components/common/Modal'
 import { useAuth } from '@/contexts/AuthContext'
 import { useSettings } from '@/contexts/SettingsContext'
 import { usePrefs } from '@/contexts/PrefsContext'
-import { LANGS } from '@/data/strings'
 import { useToast } from '@/contexts/ToastContext'
 import { useDocumentTitle } from '@/hooks/useMisc'
 import { deleteAccount, updatePassword } from '@/services/auth/authService'
@@ -28,7 +27,7 @@ const NOTIFS = [
 export default function Settings() {
   useDocumentTitle('Settings')
   const { settings, update } = useSettings()
-  const { lang, setLang, showHints, setShowHints, show18, setShow18 } = usePrefs()
+  const { showHints, setShowHints, show18, setShow18 } = usePrefs()
   const { user, signOut } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
@@ -85,9 +84,8 @@ export default function Settings() {
         <h2 className="flex items-center gap-2 text-lg"><Languages className="h-5 w-5 text-primary-600" aria-hidden /> Display & content</h2>
         <p className="mt-1 text-xs text-ink-soft">These are saved on this device.</p>
         <div className="mt-3 space-y-1">
-          <Select label="App labels" value={lang} onChange={(e) => setLang(e.target.value)} options={LANGS} hint="Bisaya-flavored labels for menus and game buttons. Game questions are unaffected." />
           <div className="divide-y divide-primary-100">
-            <Toggle label="English hints" description="Show an English translation under Bisaya questions." checked={showHints} onChange={setShowHints} />
+            <Toggle label="Show tips" description="Short notes under a question that explain local terms (like kamayan or pasalubong)." checked={showHints} onChange={setShowHints} />
             <Toggle label="Show adults-only games (18+)" description="Flirty, never explicit, and always skippable. Show them in the Games library only if you are both 18+ and comfortable." checked={show18} onChange={setShow18} />
           </div>
         </div>

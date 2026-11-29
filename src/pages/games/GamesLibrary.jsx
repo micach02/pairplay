@@ -91,8 +91,8 @@ export default function GamesLibrary() {
       {/* Hero + search */}
       <header className="relative overflow-hidden rounded-4xl bg-brand-gradient p-6 text-white shadow-glow sm:p-8">
         <div className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/10" aria-hidden />
-        <h1 className="text-2xl sm:text-4xl">Unsa ang dulaon ta? 🎲</h1>
-        <p className="mt-1 text-white/85">What shall we play? Pick something playful, deep, Bisaya-style, or surprise yourselves.</p>
+        <h1 className="text-2xl sm:text-4xl">What shall we play? 🎲</h1>
+        <p className="mt-1 text-white/85">Pick something playful, deep or Bisaya-style, or let us surprise you.</p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row">
           <label className="relative flex-1">
             <span className="sr-only">Search games</span>
@@ -154,7 +154,7 @@ export default function GamesLibrary() {
         <>
           {!filtering && (
             <div className="space-y-8">
-              <Rail title="Bisaya & Pinoy 🌴" subtitle="Mga dula nga Bisaya-style, with English hints for your partner." games={rails.bisaya} favorites={favorites} />
+              <Rail title="Bisaya & Pinoy 🌴" subtitle="Fiesta, videoke, lechon, big families and island trips." games={rails.bisaya} favorites={favorites} />
               <Rail title="Quick rounds" subtitle="Ten minutes or less." games={rails.quick} favorites={favorites} />
               <Rail title="Deep & meaningful" subtitle="Slow down and really connect." games={rails.deep} favorites={favorites} />
               {show18 && <Rail title="Init 🔥 Adults only (18+)" subtitle="Flirty and playful, never explicit. Skip anything, any time." games={rails.adults} favorites={favorites} />}

@@ -66,7 +66,7 @@ function QuestionEditor({ question, games, gameId, onClose, onSaved }) {
           {games.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
         </Select>
         <Textarea label="Question / prompt" rows={3} maxLength={500} value={f.prompt} onChange={(e) => set('prompt', e.target.value)} />
-        <Input label="English hint (optional)" value={f.hint ?? ''} maxLength={500} onChange={(e) => set('hint', e.target.value)} hint="Shown under the question, handy for Bisaya or Taglish content." />
+        <Input label="Tip (optional)" value={f.hint ?? ''} maxLength={500} onChange={(e) => set('hint', e.target.value)} hint="A short note shown under the question, e.g. explaining a local term like kamayan." />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Select label="Type" value={f.question_type} onChange={(e) => set('question_type', e.target.value)} options={TYPES} />
           <Select label="Difficulty" value={f.difficulty} onChange={(e) => set('difficulty', e.target.value)} options={['easy', 'medium', 'spicy'].map((v) => ({ value: v, label: v }))} />

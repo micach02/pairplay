@@ -12,8 +12,8 @@ const SHOWCASE = [
   { title: 'Would You Rather?', desc: 'Reveal together, see your match.', theme: { emoji: '🤔', from: '#F472B6', to: '#F59E0B' } },
   { title: 'Truth or Dare', desc: 'Skip anything, always free.', theme: { emoji: '🎭', from: '#6D28D9', to: '#F472B6' } },
   { title: 'Couple Trivia', desc: 'Race the clock together.', theme: { emoji: '🧩', from: '#22C55E', to: '#8B5CF6' } },
-  { title: 'Pili-a Ta! 🌴', desc: 'Would You Rather, Bisaya style.', theme: { emoji: '🏝️', from: '#F59E0B', to: '#DC2626' } },
-  { title: 'Tanong: Pinoy Trivia', desc: 'Visayas, food & kultura.', theme: { emoji: '🌴', from: '#2563EB', to: '#F59E0B' } },
+  { title: 'Bisaya Would You Rather', desc: 'Fiesta, videoke & island trips.', theme: { emoji: '🏝️', from: '#F59E0B', to: '#DC2626' } },
+  { title: 'Pinoy & Visayas Trivia', desc: 'Islands, food & festivals.', theme: { emoji: '🌴', from: '#2563EB', to: '#F59E0B' } },
   { title: 'Deep Talk', desc: 'Questions that connect.', theme: { emoji: '🌊', from: '#6D28D9', to: '#8B5CF6' } },
   { title: 'Love Language Quiz', desc: 'Compare, then talk.', theme: { emoji: '🔮', from: '#F472B6', to: '#8B5CF6' } },
 ]
@@ -143,22 +143,22 @@ export default function Landing() {
         <div className="grid items-center gap-8 md:grid-cols-2">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full bg-warning-soft px-4 py-1.5 text-sm font-extrabold text-warning-deep">🌴 Bisaya & Pinoy</p>
-            <h2 className="mt-3 text-3xl sm:text-4xl">Mga dula nga Bisaya-style</h2>
+            <h2 className="mt-3 text-3xl sm:text-4xl">Games with a Bisaya heart</h2>
             <p className="mt-3 text-lg text-ink-soft">
-              Lechon or adobo? Harana or love letter? Games in Bisaya, packed with Filipino food, festivals and kilig, with an <strong>English hint under every question</strong> so a partner who doesn't speak Bisaya can join the fun. Switch the app's labels to Bisaya with one tap.
+              Lechon or adobo? Harana or a love letter? Videoke night or fiesta dance? Games that play the way Visayan couples actually live: big families, pasalubong, island trips and kilig. All in plain English, with short tips for the local terms.
             </p>
             <ul className="mt-5 space-y-2 text-ink-soft">
-              <li>🍚 Kani o Kana? · 🏝️ Pili-a Ta! · 📖 Unsa Ni? (Bisaya words)</li>
-              <li>🎭 Tinuod o Hagit · 💭 Pangutana sa Kasing-kasing · 📸 Handumanan</li>
+              <li>🏝️ Would You Rather: Bisaya Edition · 🍚 This or That: Pinoy Edition · 🌴 Pinoy &amp; Visayas Trivia</li>
+              <li>🎉 Fiesta Truth or Dare · 💭 Pamilya &amp; Pangarap · 📸 Our Story, Bisaya Style · 🧠 How Well Do You Know Me?</li>
             </ul>
           </div>
           <div className="rounded-4xl border border-primary-100 bg-white p-6 shadow-card" aria-hidden>
-            <p className="text-center text-xs font-extrabold uppercase tracking-widest text-primary-600">Pili-a Ta! · Round 4</p>
-            <p className="mt-3 text-center text-xl font-extrabold leading-snug">Unsay imong pilion: candlelight dinner o kamayan sa baybayon?</p>
-            <p className="mt-2 text-center text-sm font-semibold italic text-ink-soft">💬 Candlelight dinner or kamayan (eating by hand) on the beach?</p>
+            <p className="text-center text-xs font-extrabold uppercase tracking-widest text-primary-600">Would You Rather: Bisaya Edition · Round 4</p>
+            <p className="mt-3 text-center text-xl font-extrabold leading-snug">Would you rather have a candlelit dinner, or a kamayan feast on the beach?</p>
+            <p className="mt-2 text-center text-sm font-semibold italic text-ink-soft">💡 Kamayan = eating with your hands, no utensils.</p>
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-3xl border-2 border-primary-100 p-4 text-center"><div className="text-4xl">🕯️</div><div className="mt-1 text-sm font-bold">Candlelight dinner</div></div>
-              <div className="rounded-3xl border-2 border-primary-500 bg-primary-50 p-4 text-center"><div className="text-4xl">🤲</div><div className="mt-1 text-sm font-bold">Kamayan sa baybayon</div></div>
+              <div className="rounded-3xl border-2 border-primary-100 p-4 text-center"><div className="text-4xl">🕯️</div><div className="mt-1 text-sm font-bold">Candlelit dinner</div></div>
+              <div className="rounded-3xl border-2 border-primary-500 bg-primary-50 p-4 text-center"><div className="text-4xl">🤲</div><div className="mt-1 text-sm font-bold">Kamayan on the beach</div></div>
             </div>
           </div>
         </div>

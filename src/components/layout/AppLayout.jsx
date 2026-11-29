@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, Gamepad2, Languages, LogOut, Menu, Settings, Shield, User, Users, X } from 'lucide-react'
+import { Bell, Gamepad2, LogOut, Menu, Settings, Shield, User, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Logo from '@/components/common/Logo'
 import Avatar from '@/components/common/Avatar'
@@ -10,7 +10,6 @@ import { MAIN_NAV, BOTTOM_NAV, NAV_GROUPS } from '@/data/nav'
 import { useAuth, shownName } from '@/contexts/AuthContext'
 import { useCouple, statusLabel } from '@/contexts/CoupleContext'
 import { useNotifications } from '@/contexts/NotificationsContext'
-import { usePrefs } from '@/contexts/PrefsContext'
 import { useToast } from '@/contexts/ToastContext'
 import { friendlyError } from '@/utils/errors'
 import { cn } from '@/utils/cn'
@@ -48,28 +47,9 @@ function PartnerChip({ compact = false }) {
   )
 }
 
-/** One-tap switch between English and Bisaya-flavored labels. */
-function LangToggle() {
-  const { lang, setLang } = usePrefs()
-  const ceb = lang === 'ceb'
-  return (
-    <button
-      onClick={() => setLang(ceb ? 'en' : 'ceb')}
-      aria-pressed={ceb}
-      aria-label={ceb ? 'Switch labels to English' : 'Switch labels to Bisaya'}
-      title={ceb ? 'Bisaya labels on' : 'Use Bisaya labels'}
-      className={cn('inline-flex h-11 items-center gap-1.5 rounded-2xl px-3 text-sm font-extrabold transition-colors', ceb ? 'bg-warning-soft text-warning-deep' : 'text-ink-soft hover:bg-primary-50')}
-    >
-      <Languages className="h-4 w-4" aria-hidden />
-      <span className="hidden sm:inline">{ceb ? 'Bisaya' : 'EN'}</span>
-    </button>
-  )
-}
-
 export default function AppLayout() {
   const { profile, isAdmin, signOut } = useAuth()
   const { unread } = useNotifications()
-  const { t } = usePrefs()
   const toast = useToast()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -93,7 +73,7 @@ export default function AppLayout() {
   const accountItems = [
     { label: 'Profile', icon: User, onSelect: () => navigate('/profile') },
     { label: 'Couple space', icon: Users, onSelect: () => navigate('/pair') },
-    { label: t('nav.settings'), icon: Settings, onSelect: () => navigate('/settings') },
+    { label: 'Settings', icon: Settings, onSelect: () => navigate('/settings') },
     ...(isAdmin ? [{ label: 'Admin panel', icon: Shield, onSelect: () => navigate('/admin') }] : []),
     { divider: true },
     { label: 'Sign out', icon: LogOut, danger: true, onSelect: logout },
@@ -110,7 +90,7 @@ export default function AppLayout() {
           <span className={cn('flex h-8 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-primary-100')}>
             <item.icon className="h-5 w-5" aria-hidden />
           </span>
-          {t(item.shortKey || item.key)}
+          {item.short || item.label}
         </>
       )}
     </NavLink>
@@ -131,15 +111,15 @@ export default function AppLayout() {
               <p className="mb-1.5 px-3.5 text-[0.7rem] font-extrabold uppercase tracking-widest text-ink-soft/80">{group.label}</p>
               <div className="space-y-1">
                 {group.paths.map((p) => (
-                  <SideLink key={p} to={p} icon={byPath[p].icon}>{t(byPath[p].key)}</SideLink>
+                  <SideLink key={p} to={p} icon={byPath[p].icon}>{byPath[p].label}</SideLink>
                 ))}
               </div>
             </div>
           ))}
         </nav>
         <div className="mt-4 space-y-1 border-t border-primary-100 pt-4">
-          <SideLink to="/notifications" icon={Bell}>{t('nav.notifications')}</SideLink>
-          <SideLink to="/settings" icon={Settings}>{t('nav.settings')}</SideLink>
+          <SideLink to="/notifications" icon={Bell}>Notifications</SideLink>
+          <SideLink to="/settings" icon={Settings}>Settings</SideLink>
         </div>
       </aside>
 
@@ -157,7 +137,6 @@ export default function AppLayout() {
               <div className="md:hidden">
                 <PartnerChip compact />
               </div>
-              <LangToggle />
               <Link
                 to="/notifications"
                 className="relative inline-flex h-11 w-11 items-center justify-center rounded-2xl text-ink hover:bg-primary-50"
@@ -195,12 +174,12 @@ export default function AppLayout() {
           <li className="flex justify-center">
             <Link
               to="/games"
-              aria-label={t('nav.games')}
+              aria-label="Games"
               aria-current={playActive ? 'page' : undefined}
               className={cn('-mt-6 flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-white text-white shadow-glow transition-transform active:scale-95', playActive ? 'bg-primary-700' : 'bg-love-gradient')}
             >
               <Gamepad2 className="h-6 w-6" aria-hidden />
-              <span className="text-[0.62rem] font-extrabold leading-none">{t('nav.play')}</span>
+              <span className="text-[0.62rem] font-extrabold leading-none">Play</span>
             </Link>
           </li>
           <li><BottomLink item={bottom[2]} /></li>
@@ -214,7 +193,7 @@ export default function AppLayout() {
               <span className="flex h-8 w-12 items-center justify-center rounded-full">
                 <Menu className="h-5 w-5" aria-hidden />
               </span>
-              {t('nav.more')}
+              More
             </button>
           </li>
         </ul>
@@ -239,11 +218,11 @@ export default function AppLayout() {
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  ...MAIN_NAV.filter((n) => !BOTTOM_NAV.includes(n.to) && n.to !== '/games').map((n) => ({ to: n.to, label: t(n.shortKey || n.key), icon: n.icon })),
-                  { to: '/notifications', label: t('nav.notifications'), icon: Bell },
+                  ...MAIN_NAV.filter((n) => !BOTTOM_NAV.includes(n.to) && n.to !== '/games').map((n) => ({ to: n.to, label: n.short || n.label, icon: n.icon })),
+                  { to: '/notifications', label: 'Notifications', icon: Bell },
                   { to: '/pair', label: 'Couple', icon: Users },
                   { to: '/profile', label: 'Profile', icon: User },
-                  { to: '/settings', label: t('nav.settings'), icon: Settings },
+                  { to: '/settings', label: 'Settings', icon: Settings },
                   ...(isAdmin ? [{ to: '/admin', label: 'Admin', icon: Shield }] : []),
                 ].map((item) => (
                   <Link key={item.to} to={item.to} className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl bg-canvas px-1 text-center text-xs font-bold text-ink hover:bg-primary-50">

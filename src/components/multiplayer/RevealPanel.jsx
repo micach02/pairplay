@@ -6,7 +6,6 @@ import Button from '@/components/common/Button'
 import { Badge } from '@/components/common/Display'
 import { OptionCard } from '@/components/multiplayer/AnswerInputs'
 import StickyAction from '@/components/multiplayer/StickyAction'
-import { useT } from '@/contexts/PrefsContext'
 import { isLastRound } from '@/utils/room'
 import { answeringOrder } from '@/utils/scoring'
 import { celebrate } from '@/utils/confetti'
@@ -52,7 +51,6 @@ function AnswerBubble({ player, answer, question, correctOptionId, delay, label,
 }
 
 export default function RevealPanel({ d, rt }) {
-  const t = useT()
   const { round, game, room, players } = d
   const q = round.question
   const engine = game.engine
@@ -118,7 +116,7 @@ export default function RevealPanel({ d, rt }) {
         role="status"
         aria-live="polite"
       >
-        {engine === 'match_choice' && (round.matched ? <Banner emoji="💞" title={t('room.match')} sub={`You both get +${q.points}`} /> : <Banner emoji="✨" title={t('room.different')} sub="That's what makes it fun. No points this time." />)}
+        {engine === 'match_choice' && (round.matched ? <Banner emoji="💞" title="It's a match!" sub={`You both get +${q.points}`} /> : <Banner emoji="✨" title="Different picks" sub="That's what makes it fun. No points this time." />)}
         {engine === 'trivia' && (
           <Banner
             emoji={round.key?.correct_option_id ? '🎯' : '⏱️'}
@@ -160,7 +158,7 @@ export default function RevealPanel({ d, rt }) {
       {engine !== 'profile_quiz' && (
         <StickyAction>
           <Button size="lg" variant="love" full iconRight={ArrowRight} loading={busy} disabled={judgePending} onClick={() => actions.advance(room.current_round)}>
-            {last ? t('room.results') : t('room.next')}
+            {last ? 'See results' : 'Next question'}
           </Button>
         </StickyAction>
       )}
@@ -181,7 +179,6 @@ function Banner({ emoji, title, sub }) {
 }
 
 export function SkippedPanel({ d, rt }) {
-  const t = useT()
   const last = isLastRound(d)
   return (
     <div className="space-y-5 text-center">
@@ -194,7 +191,7 @@ export function SkippedPanel({ d, rt }) {
       </div>
       <StickyAction>
         <Button size="lg" variant="love" full iconRight={ArrowRight} loading={rt.busy} onClick={() => rt.actions.advance(d.room.current_round)}>
-          {last ? t('room.results') : t('room.next')}
+          {last ? 'See results' : 'Next question'}
         </Button>
       </StickyAction>
     </div>

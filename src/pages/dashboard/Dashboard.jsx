@@ -18,8 +18,7 @@ import { fetchActiveRooms, fetchCoupleStats, fetchGameHistory, listGames } from 
 import { createRoom } from '@/services/multiplayer/roomService'
 import { fetchChallenges, fetchDailyState, fetchEvents, fetchStreak, refreshMilestones } from '@/services/couples/activityService'
 import { upcomingMilestones } from '@/utils/milestones'
-import { greetingKey } from '@/utils/dates'
-import { usePrefs } from '@/contexts/PrefsContext'
+import { greeting } from '@/utils/dates'
 import { useLocalStorage } from '@/hooks/useMisc'
 import { isBisaya, isNaughty } from '@/data/gameFilters'
 import { friendlyError } from '@/utils/errors'
@@ -55,7 +54,6 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const favorites = useFavorites()
   const [quickBusy, setQuickBusy] = useState(false)
-  const { t } = usePrefs()
   const [onboardingHidden, setOnboardingHidden] = useLocalStorage('pp_onboarding_hidden', false)
 
   const hasCouple = Boolean(couple)
@@ -107,7 +105,7 @@ export default function Dashboard() {
         <div className="pointer-events-none absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-blush-400/30" aria-hidden />
         <div className="relative flex flex-wrap items-center justify-between gap-5">
           <div>
-            <p className="text-sm font-bold text-white/80">{t(greetingKey())},</p>
+            <p className="text-sm font-bold text-white/80">{greeting()},</p>
             <h1 className="text-3xl sm:text-4xl">{displayName} 👋</h1>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Badge tone="white">
@@ -127,14 +125,14 @@ export default function Dashboard() {
 
       {/* Main actions */}
       <section aria-label="Quick actions" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MainAction icon={Users} label={t('dash.play')} hint={t('dash.play.hint')} to="/games" tone="love" />
+        <MainAction icon={Users} label="Play together" hint="Browse all games" to="/games" tone="love" />
         {isConnected ? (
-          <MainAction icon={HeartHandshake} label={t('dash.space')} hint={t('dash.space.hint')} to="/pair" />
+          <MainAction icon={HeartHandshake} label="Our space" hint="Manage your couple" to="/pair" />
         ) : (
-          <MainAction icon={UserPlus} label={t('dash.invite')} hint={status === 'invitation_pending' ? 'Share your code' : 'Create a couple space'} to="/pair" />
+          <MainAction icon={UserPlus} label="Invite partner" hint={status === 'invitation_pending' ? 'Share your code' : 'Create a couple space'} to="/pair" />
         )}
-        <MainAction icon={Shuffle} label={t('dash.quick')} hint={t('dash.quick.hint')} onClick={quickGame} loading={quickBusy} tone="primary" />
-        <MainAction icon={MessageCircleQuestion} label={t('dash.daily')} hint={t('dash.daily.hint')} to="/daily" />
+        <MainAction icon={Shuffle} label="Quick game" hint="Surprise me!" onClick={quickGame} loading={quickBusy} tone="primary" />
+        <MainAction icon={MessageCircleQuestion} label="Daily question" hint="Answer & reveal" to="/daily" />
       </section>
 
       {/* First-run checklist (hides itself once everything is done, or when dismissed) */}

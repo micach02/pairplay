@@ -5,7 +5,6 @@ import Button from '@/components/common/Button'
 import CopyButton, { ShareButton } from '@/components/common/CopyButton'
 import { Badge, Card } from '@/components/common/Display'
 import { isPlayerOnline } from '@/components/multiplayer/RoomChrome'
-import { useT } from '@/contexts/PrefsContext'
 import { siteUrl } from '@/utils/env'
 import { prettyCode, roomUrl } from '@/utils/codes'
 import { cn } from '@/utils/cn'
@@ -50,7 +49,6 @@ function PlayerSlot({ player, online, isHost, me }) {
 }
 
 export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
-  const t = useT()
   const { room, game, players, together, isHost, myPlayers } = d
   const url = roomUrl(siteUrl(), room.code)
   const [p1, p2] = players
@@ -63,7 +61,7 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
       <div className="text-center">
-        <p className="text-sm font-extrabold uppercase tracking-wider text-primary-600">{together ? 'Together mode' : t('room.waiting')}</p>
+        <p className="text-sm font-extrabold uppercase tracking-wider text-primary-600">{together ? 'Together mode' : 'Waiting room'}</p>
         <h1 className="mt-1 text-3xl">
           <span aria-hidden>{game.theme?.emoji}</span> {game.title}
         </h1>
@@ -110,7 +108,7 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
         {isHost ? (
           <>
             <Button size="lg" variant="love" full icon={Play} disabled={!canStart} loading={busy} onClick={actions.start}>
-              {t('room.start')}
+              Start game
             </Button>
             {!canStart && !together && (
               <p className="text-center text-sm font-semibold text-ink-soft" role="status">
@@ -121,7 +119,7 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
         ) : (
           <>
             <Button size="lg" variant={myPlayer?.is_ready ? 'secondary' : 'love'} full icon={Check} loading={busy} onClick={() => actions.setReady(!myPlayer?.is_ready)}>
-              {myPlayer?.is_ready ? "I'm ready ✓ (tap to undo)" : t('room.ready')}
+              {myPlayer?.is_ready ? "I'm ready ✓ (tap to undo)" : "I'm ready!"}
             </Button>
             <p className="text-center text-sm font-semibold text-ink-soft" role="status">
               {myPlayer?.is_ready ? 'Waiting for the host to start…' : 'Tap Ready so the host can begin.'}

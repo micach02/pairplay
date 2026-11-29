@@ -3,7 +3,7 @@ import Logo from '@/components/common/Logo'
 
 const PERKS = [
   ['🎮', 'Games made for two', 'Trivia, would-you-rathers, truth or dare and more, live across two devices or on one phone.'],
-  ['🌴', 'Bisaya & Pinoy fun', 'Mga dula nga Bisaya-style, with English hints so everyone can join in.'],
+  ['🌴', 'Bisaya & Pinoy fun', 'Fiesta, videoke and island-trip games with a Visayan vibe, in plain English.'],
   ['🔒', 'Private to the two of you', 'Your answers, notes and photos are visible only to you and your partner.'],
 ]
 

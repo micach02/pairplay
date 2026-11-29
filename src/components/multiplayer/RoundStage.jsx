@@ -58,7 +58,7 @@ function QuestionCard({ d, forPlayer }) {
           {guessing ? `Guess ${d.subject?.display_name}'s answer` : roleLabel(d)}
         </p>
         <h2 className="mt-3 text-2xl leading-snug sm:text-3xl">{q.prompt}</h2>
-        {q.hint && showHints && <p className="mt-2 text-sm font-semibold italic text-ink-soft"><span aria-hidden>💬 </span><span className="sr-only">English hint: </span>{q.hint}</p>}
+        {q.hint && showHints && <p className="mt-2 text-sm font-semibold italic text-ink-soft"><span aria-hidden>💡 </span><span className="sr-only">Tip: </span>{q.hint}</p>}
         {game.engine === 'guess_subject' && (
           <p className="mt-2 text-sm font-semibold text-ink-soft">
             {guessing ? `(asked to ${d.subject?.display_name}, so “you” means them)` : 'Answer honestly about yourself 💜'}
@@ -148,7 +148,6 @@ function AnswerPhase({ d, rt }) {
 }
 
 export default function RoundStage({ d, rt }) {
-  const { t } = usePrefs()
   const { round, room, game } = d
   const { actions, busy, serverOffsetMs, onlineIds } = rt
   const total = Number(room.settings?.timer) || 0
@@ -202,13 +201,13 @@ export default function RoundStage({ d, rt }) {
       <div>
         <div className="mb-2 flex items-center justify-between gap-3">
           <p className="text-sm font-extrabold text-ink-soft" aria-live="polite">
-            {game.engine === 'truth_dare' ? 'Turn' : t('room.question')} {room.current_round} <span className="font-semibold">{t('room.of')} {room.total_rounds}</span>
+            {game.engine === 'truth_dare' ? 'Turn' : 'Question'} {room.current_round} <span className="font-semibold">of {room.total_rounds}</span>
           </p>
           <div className="flex items-center gap-1">
             {round.question && <ReportButton questionId={round.question.id} />}
             {showSkip && (
               <Button variant="ghost" size="sm" icon={SkipForward} loading={busy} onClick={() => actions.skip(round.id)} className="!min-h-8 text-ink-soft">
-                {t('room.skip')}
+                Skip, no penalty
               </Button>
             )}
           </div>

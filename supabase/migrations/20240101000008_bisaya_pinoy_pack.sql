@@ -1,7 +1,7 @@
 -- =====================================================================
--- PairPlay · Migration 8 · Bisaya/Pinoy pack + adults-only "Init" games
+-- PairPlay · Migration 8 · Bisaya/Pinoy pack (Visayan culture, in English) + adults-only "Init" games
 -- Additive & idempotent: safe to run on a database that already has migrations 1-7.
---   * game_questions.hint  (English translation shown under Bisaya questions)
+--   * game_questions.hint  (optional short tip, e.g. explains a local term like "kamayan")
 --   * 2 categories, 11 games (7 Bisaya/Pinoy, 4 adults-only), challenges, daily questions
 --   * get_room_state now returns the question hint and the game's tags
 -- =====================================================================
@@ -13,7 +13,8 @@ insert into pairplay.game_categories (slug, name, description, icon, sort_order)
   ('truth-or-dare', 'Truth or Dare', 'Spill a secret or take a (kind) dare.', '🎭', 4),
   ('memory-lane', 'Memory Lane', 'Relive the moments that made your story.', '📸', 6),
   ('deep-conversations', 'Deep Conversations', 'Slow down and really connect.', '🌊', 8),
-  ('bisaya-pinoy', 'Bisaya & Pinoy', 'Mga dula nga Bisaya-style: games with Filipino & Bisaya flavor.', '🌴', 15),
+  ('who-knows-who-better', 'Who Knows Who Better?', 'Put your knowledge of each other to the test.', '🧠', 7),
+  ('bisaya-pinoy', 'Bisaya & Pinoy', 'Games with Visayan flavor: fiesta, videoke, lechon, big families and island trips.', '🌴', 15),
   ('init-18', 'Init 🔥 (18+)', 'Adults-only flirty games. Consent first, skip anything.', '🔥', 16)
 on conflict (slug) do nothing;
 
@@ -106,392 +107,393 @@ end $$;
 
 do $pack$
 begin
-  if exists (select 1 from pairplay.games where slug = 'pili-a-bisaya') then
+  -- An earlier draft of this pack was written in the Bisaya LANGUAGE. If it is installed, retire it (deactivate, keep any past results).
+  update pairplay.games set is_active = false where slug = any(array['pili-a-bisaya', 'kani-o-kana', 'bisaya-trivia', 'unsa-ni', 'kasing-kasing', 'handumanan', 'tinuod-o-hagit', 'init-pili-a', 'init-tinuod-hagit', 'init-kilala-ko-ka', 'init-kani-kana']);
+  update pairplay.challenges set is_active = false where couple_id is null and title = any(array['Padal-i og “Mingaw ko nimo”', 'Isulti ang “Salamat” og tinuod', 'Tulo ka rason nganong gihigugma tika', 'Ipadala ang imong paborito nga litrato namo', 'Magluto og Humba o Tinola (online)', 'Teleserye o K-drama marathon', 'Karaoke duet', 'Harana nga video call', 'Planuha ang atong sunod nga biyahe', 'Kamayan nga hapunon', 'Tinikling challenge', 'Voice message sa Bisaya']);
+  update pairplay.daily_questions set is_active = false where category = 'bisaya';
+
+  if exists (select 1 from pairplay.games where slug = 'wyr-bisaya') then
     raise notice 'PairPlay Bisaya pack already installed, skipping.';
     return;
   end if;
 
-  -- Pili-a Ta! 🌴
+  -- Would You Rather: Bisaya Edition 🌴
   insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'pili-a-bisaya', 'Pili-a Ta! 🌴', 'Would You Rather, Bisaya style. Pili-a ang imong kapilian, unya tan-awa kung parehas mo sa imong palangga.', '1. Mogawas ang duha ka kapilian (two choices appear).
-2. Pili-a sa tago ang imong gusto (pick secretly).
-3. I-reveal ninyo duha sa pareho nga higayon.
-4. Kung parehas mo, parehas ang puntos! Matching answers score points.
-English hints are shown under each question.', c.id, 'match_choice', '{"emoji": "🏝️", "from": "#F59E0B", "to": "#DC2626"}'::jsonb, array['ldr','together'], 'easy', array['bisaya', 'pinoy', 'funny', 'romantic'], '{}'::jsonb, 12, null, 10, true, 11
+  select 'wyr-bisaya', 'Would You Rather: Bisaya Edition 🌴', 'Fiesta feasts, videoke nights, pasalubong and island trips: would-you-rathers with that Visayan vibe. Do you two think alike?', '1. Two choices appear.
+2. Pick secretly.
+3. Reveal together, matching picks score points.
+Tips under a question explain local terms.', c.id, 'match_choice', '{"emoji": "🏝️", "from": "#F59E0B", "to": "#DC2626"}'::jsonb, array['ldr','together'], 'easy', array['bisaya', 'pinoy', 'funny', 'romantic'], '{}'::jsonb, 12, null, 10, true, 11
     from pairplay.game_categories c where c.slug = 'bisaya-pinoy';
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'funny', 'Unsay imong pilion: kanunay nga mokanta o kanunay nga mosayaw?', 'Which would you pick: always singing or always dancing?', array['🎤|Mokanta (Sing)', '💃|Mosayaw (Dance)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'funny', 'Unsay imong pilion: kada adlaw lechon o dili na gyud makatilaw og lechon?', 'Lechon every day, or never taste lechon again?', array['🐖|Lechon kada adlaw (Every day)', '🚫|Walay lechon (Never again)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'funny', 'Unsay imong pilion: mawala ang imong tsinelas o mawala ang imong cellphone?', 'Lose your slippers or lose your phone?', array['👡|Tsinelas (Slippers)', '📱|Cellphone (Phone)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'funny', 'Unsay imong pilion: videoke sa balay o videoke sa dalan?', 'Videoke at home or videoke on the street?', array['🏠|Sa balay (At home)', '🛣️|Sa dalan (On the street)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'funny', 'Unsay imong pilion: bugnaw nga ligo sa buntag o init nga sinina sa udto?', 'Cold shower in the morning or thick clothes at noon?', array['🚿|Bugnaw nga ligo (Cold shower)', '🧥|Init nga sinina (Thick clothes)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'romantic', 'Unsay imong pilion: harana sa imong bintana o sulat-kamot nga love letter?', 'A serenade at your window or a handwritten love letter?', array['🎸|Harana (Serenade)', '💌|Sulat (Love letter)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'romantic', 'Unsay imong pilion: candlelight dinner o kamayan sa baybayon?', 'Candlelight dinner or kamayan (eating by hand) on the beach?', array['🕯️|Candlelight dinner', '🤲|Kamayan sa baybayon'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'romantic', 'Unsay imong pilion: surprise nga biyahe o surprise nga party?', 'A surprise trip or a surprise party?', array['🧳|Biyahe (Trip)', '🎈|Party'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'romantic', 'Unsay imong pilion: motan-aw og sunset o motan-aw og sunrise uban sa imong palangga?', 'Watch a sunset or a sunrise with your partner?', array['🌇|Sunset', '🌅|Sunrise'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'romantic', 'Unsay imong pilion: slow dance sa kusina o sayaw sa fiesta?', 'Slow dance in the kitchen or dance at the fiesta?', array['🥰|Sa kusina (Kitchen)', '🎉|Sa fiesta (Fiesta)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'travel', 'Unsay imong pilion: baybayon o bukid?', 'Beach or mountains?', array['🏖️|Baybayon (Beach)', '⛰️|Bukid (Mountain)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'travel', 'Unsay imong pilion: Bohol o Siargao?', 'Bohol or Siargao?', array['🐒|Bohol', '🏄|Siargao'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'travel', 'Unsay imong pilion: Boracay o Palawan?', 'Boracay or Palawan?', array['🏝️|Boracay', '🛶|Palawan'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'travel', 'Unsay imong pilion: biyahe sa barko o biyahe sa eroplano?', 'Travel by ship or by plane?', array['🚢|Barko (Ship)', '✈️|Eroplano (Plane)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'travel', 'Unsay imong pilion: mag-camping sa bukid o mag-stay sa resort?', 'Camp in the mountains or stay at a resort?', array['⛺|Camping', '🏨|Resort'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'lifestyle', 'Unsay imong pilion: magpuyo sa syudad o magpuyo sa baryo?', 'Live in the city or in the barrio (countryside)?', array['🏙️|Syudad (City)', '🌴|Baryo (Countryside)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'lifestyle', 'Unsay imong pilion: mag-luto ta nga duha o mag-order na lang?', 'Cook together or just order food?', array['👩‍🍳|Mag-luto (Cook)', '🥡|Mag-order (Order)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'lifestyle', 'Unsay imong pilion: sayo mobangon o puyat?', 'Early riser or night owl?', array['🌅|Sayo mobangon (Early)', '🦉|Puyat (Night owl)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'lifestyle', 'Unsay imong pilion: tricycle o jeepney?', 'Tricycle or jeepney?', array['🛺|Tricycle', '🚌|Jeepney'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'lifestyle', 'Unsay imong pilion: ulan tibuok adlaw o init kaayo tibuok adlaw?', 'Rain all day or scorching heat all day?', array['🌧️|Ulan (Rain)', '☀️|Init kaayo (Very hot)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'relationship', 'Unsay imong pilion: mag-istorya dayon kung naay problema o magpabugnaw una?', 'Talk about a problem right away or cool off first?', array['🗣️|Istorya dayon (Talk now)', '🌿|Magpabugnaw (Cool off)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'relationship', 'Unsay imong pilion: kanunay mag-text o kanunay mag-tawag?', 'Always texting or always calling?', array['💬|Mag-text (Text)', '📞|Mag-tawag (Call)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'relationship', 'Unsay imong pilion: ikaw ang mo-plano sa matag date o ang imong palangga?', 'You plan every date, or your partner does?', array['🧭|Ako (Me)', '🎲|Ang akong palangga (My partner)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'relationship', 'Unsay imong pilion: regalo nga gipanagoan o pagkaon nga gilutoan para nimo?', 'A wrapped gift or a home-cooked meal made for you?', array['🎁|Regalo (Gift)', '🍲|Gilutoan (Home-cooked)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'relationship', 'Unsay imong pilion: taas nga gakos o halok sa agtang?', 'A long hug or a forehead kiss?', array['🤗|Gakos (Hug)', '😘|Halok sa agtang (Forehead kiss)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'pinoy', 'Unsay imong pilion: Pasko o Bag-ong Tuig?', 'Christmas or New Year?', array['🎄|Pasko (Christmas)', '🎆|Bag-ong Tuig (New Year)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'pinoy', 'Unsay imong pilion: fiesta sa lungsod o reunion sa pamilya?', 'Town fiesta or family reunion?', array['🎉|Fiesta', '👨‍👩‍👧|Reunion'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'pinoy', 'Unsay imong pilion: teleserye marathon o K-drama marathon?', 'Teleserye marathon or K-drama marathon?', array['📺|Teleserye', '🇰🇷|K-drama'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'pinoy', 'Unsay imong pilion: magpuyo sa Cebu o magpuyo sa Davao?', 'Live in Cebu or in Davao?', array['🏙️|Cebu', '🦅|Davao'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('pili-a-bisaya', 'pinoy', 'Unsay imong pilion: mag-negosyo o mag-trabaho sa kompanya?', 'Run your own business or work for a company?', array['🏪|Negosyo (Business)', '🏢|Kompanya (Company)'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'funny', 'Would you rather sing "My Way" at the videoke in front of everyone, or dance at the fiesta in front of everyone?', 'Videoke = Filipino karaoke. "My Way" is its famously dramatic classic.', array['🎤|Sing at videoke', '💃|Dance at the fiesta'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'funny', 'Would you rather eat lechon every day for a month, or never eat lechon again?', 'Lechon = whole roast pig, the star of every fiesta (Cebu is famous for it).', array['🐖|Lechon daily', '🚫|No more lechon'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'funny', 'Would you rather get stuck in Cebu traffic for 3 hours, or stuck in a jeepney with a very loud speaker?', null, array['🚗|Cebu traffic', '🔊|Loud jeepney'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'funny', 'Would you rather be the family videoke host at every reunion, or the designated photographer?', null, array['🎙️|Videoke host', '📸|Photographer'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'funny', 'Would you rather have your lola keep feeding you until you can''t move, or hear your lolo tell the same story ten times?', 'Lola/Lolo = grandma/grandpa.', array['🍚|Lola feeds you', '👴|Lolo''s story'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'romantic', 'Would you rather get a harana (serenade) at your window, or a love letter delivered by your barkada?', 'Harana = a traditional serenade. Barkada = group of close friends.', array['🎸|Harana', '💌|Letter via barkada'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'romantic', 'Would you rather have a candlelit dinner, or a kamayan feast on the beach?', 'Kamayan = eating with your hands, no utensils.', array['🕯️|Candlelit dinner', '🤲|Kamayan on the beach'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'romantic', 'Would you rather get a surprise trip to Bohol, or a surprise trip to Siargao?', null, array['🐒|Bohol', '🏄|Siargao'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'romantic', 'Would you rather slow dance in the kitchen, or dance together at the fiesta?', null, array['🥰|Kitchen slow dance', '🎉|Fiesta dance'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'romantic', 'Would you rather watch a sunset on a Panglao beach, or stargaze from a rooftop?', null, array['🌇|Panglao sunset', '⭐|Rooftop stars'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'travel', 'Would you rather go island hopping in Bantayan, or canyoneering at Kawasan Falls?', null, array['🏝️|Island hopping', '💦|Canyoneering'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'travel', 'Would you rather swim in the sardine run at Moalboal, or hike up Osmeña Peak?', 'Osmeña Peak is the highest point in Cebu.', array['🐟|Sardine run', '⛰️|Osmeña Peak'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'travel', 'Would you rather take a ferry across the Visayas, or a quick flight?', null, array['🚢|Ferry', '✈️|Flight'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'travel', 'Would you rather celebrate Sinulog in Cebu, or Masskara in Bacolod?', 'Two of the biggest festivals in the Visayas.', array['🥁|Sinulog', '🎭|Masskara'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'travel', 'Would you rather camp in the mountains, or stay at a beach resort?', null, array['⛺|Camping', '🏨|Resort'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'lifestyle', 'Would you rather live in the city, or in the province (probinsya)?', null, array['🏙️|City', '🌴|Province'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'lifestyle', 'Would you rather cook sinigang together, or grill fresh fish by the sea?', null, array['🍲|Sinigang', '🔥|Grilled fish'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'lifestyle', 'Would you rather wake up early for mass, or stay up late for a videoke night?', null, array['⛪|Early mass', '🎤|Late videoke'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'lifestyle', 'Would you rather commute by jeepney, or by tricycle?', null, array['🚌|Jeepney', '🛺|Tricycle'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'lifestyle', 'Would you rather spend a typhoon day at home with champorado and movies, or a sunny beach day?', 'Champorado = sweet chocolate rice porridge, a rainy-day favorite.', array['🌧️|Rainy day in', '☀️|Sunny beach'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'relationship', 'Would you rather meet my whole clan at once, or meet my relatives one tita at a time?', 'Tita = aunt.', array['👨‍👩‍👧‍👦|Whole clan', '👩|One tita at a time'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'relationship', 'Would you rather always arrive early, or always run on "Filipino time"?', null, array['⏰|Always early', '🐢|Filipino time'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'relationship', 'Would you rather say "I love you" out loud, or show it by always feeding each other?', 'Food is a big love language here!', array['💬|Say it', '🍽️|Feed each other'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'relationship', 'Would you rather my family insist you stay for lunch every visit, or insist you take home pasalubong?', 'Pasalubong = a gift you bring back from a trip.', array['🍛|Stay for lunch', '🎁|Take pasalubong'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'relationship', 'Would you rather talk through a problem right away, or cool off first?', null, array['🗣️|Talk now', '🌿|Cool off first'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'relationship', 'Would you rather text all day, or call every night?', null, array['💬|Text', '📞|Call'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'pinoy', 'Would you rather have a Filipino Christmas with all the trimmings, or New Year''s Eve with lots of fireworks?', null, array['🎄|Pasko', '🎆|New Year'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'pinoy', 'Would you rather watch a teleserye marathon, or a K-drama marathon?', null, array['📺|Teleserye', '🇰🇷|K-drama'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'pinoy', 'Would you rather run your own small negosyo, or work for a big company?', 'Negosyo = business.', array['🏪|Own negosyo', '🏢|Company job'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('wyr-bisaya', 'pinoy', 'Would you rather join a town fiesta, or a family reunion?', null, array['🎉|Fiesta', '👨‍👩‍👧|Reunion'], null, 'choice', 'easy', 10);
 
-  -- Kani o Kana? 🍚
+  -- This or That: Pinoy Edition 🍚
   insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'kani-o-kana', 'Kani o Kana? 🍚', 'This or That nga puno og Pinoy nga paborito: pagkaon, panahon, ug kinabuhi. Parehas ba mo?', '1. Duha ka kapilian ang mogawas (two options).
-2. Pili-a ang imong gusto sa tago.
-3. I-reveal ug itan-aw ang imong match percentage.
-English hints are shown under each question.', c.id, 'match_choice', '{"emoji": "🍚", "from": "#16A34A", "to": "#F59E0B"}'::jsonb, array['ldr','together'], 'easy', array['bisaya', 'pinoy', 'funny'], '{}'::jsonb, 15, null, 8, false, 12
+  select 'this-or-that-pinoy', 'This or That: Pinoy Edition 🍚', 'Sinigang or adobo? Fiesta or reunion? Quick-fire Pinoy favorites: how often do you two match?', '1. Two options appear.
+2. Pick your favorite in secret.
+3. Reveal together and see your match percentage.', c.id, 'match_choice', '{"emoji": "🍚", "from": "#16A34A", "to": "#F59E0B"}'::jsonb, array['ldr','together'], 'easy', array['bisaya', 'pinoy', 'funny'], '{}'::jsonb, 15, null, 8, false, 12
     from pairplay.game_categories c where c.slug = 'bisaya-pinoy';
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Kape o Salabat?', 'Coffee or salabat (ginger tea)?', array['☕|Kape (Coffee)', '🍵|Salabat'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Sinigang o Adobo?', 'Sinigang or adobo?', array['🍲|Sinigang', '🍖|Adobo'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Halo-halo o Mais con yelo?', 'Halo-halo or mais con yelo?', array['🍧|Halo-halo', '🌽|Mais con yelo'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Lechon baboy o Lechon manok?', 'Roast pork or roast chicken?', array['🐖|Lechon baboy', '🍗|Lechon manok'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Mangga o Saging?', 'Mango or banana?', array['🥭|Mangga (Mango)', '🍌|Saging (Banana)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Pandesal o Puto?', 'Pandesal or puto (steamed rice cake)?', array['🥖|Pandesal', '🍙|Puto'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Puso o Kanin?', 'Puso (hanging rice) or plain rice?', array['🍙|Puso', '🍚|Kanin (Rice)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Tinola o Humba?', 'Tinola (ginger chicken soup) or humba (braised pork)?', array['🍲|Tinola', '🥘|Humba'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Pamahaw sa balay o pamahaw sa karenderya?', 'Breakfast at home or at a carinderia?', array['🏠|Sa balay (Home)', '🍽️|Karenderya'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'pagkaon', 'Magluto o mokaon sa gawas?', 'Cook at home or eat out?', array['🍳|Magluto (Cook)', '🍴|Sa gawas (Eat out)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'panahon', 'Bugnaw o Init?', 'Cold weather or hot weather?', array['❄️|Bugnaw (Cold)', '☀️|Init (Hot)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'panahon', 'Ulan o Sinag sa adlaw?', 'Rain or sunshine?', array['🌧️|Ulan (Rain)', '🌞|Sinag (Sunshine)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'panahon', 'Gabii o Buntag?', 'Night person or morning person?', array['🌙|Gabii (Night)', '🌅|Buntag (Morning)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'panahon', 'Dagat o Suba?', 'Sea or river?', array['🌊|Dagat (Sea)', '🏞️|Suba (River)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'panahon', 'Baybayon o Bukid?', 'Beach or mountains?', array['🏖️|Baybayon', '⛰️|Bukid'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'kinabuhi', 'Pasko o Bag-ong Tuig?', 'Christmas or New Year?', array['🎄|Pasko', '🎆|Bag-ong Tuig'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'kinabuhi', 'Teleserye o K-drama?', 'Teleserye or K-drama?', array['📺|Teleserye', '🇰🇷|K-drama'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'kinabuhi', 'Videoke o Sayaw?', 'Videoke or dancing?', array['🎤|Videoke', '💃|Sayaw (Dance)'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'kinabuhi', 'Mag-text o Mag-tawag?', 'Text or call?', array['💬|Mag-text', '📞|Mag-tawag'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'kinabuhi', 'Jeepney o Tricycle?', 'Jeepney or tricycle?', array['🚌|Jeepney', '🛺|Tricycle'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'kinabuhi', 'Barkada o Pamilya?', 'Time with friends (barkada) or with family?', array['🧑‍🤝‍🧑|Barkada', '👨‍👩‍👧|Pamilya'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'kinabuhi', 'Tsinelas o Sapatos?', 'Slippers or shoes?', array['👡|Tsinelas', '👟|Sapatos'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'kinabuhi', 'Simbang Gabi o Noche Buena?', 'Simbang Gabi (dawn masses) or Noche Buena (Christmas Eve feast)?', array['⛪|Simbang Gabi', '🍽️|Noche Buena'], null, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('kani-o-kana', 'kinabuhi', 'Videoke night o Movie night?', 'Videoke night or movie night?', array['🎙️|Videoke night', '🎬|Movie night'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Coffee or salabat?', 'Salabat = hot ginger tea.', array['☕|Coffee', '🍵|Salabat'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Sinigang or adobo?', null, array['🍲|Sinigang', '🍖|Adobo'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Halo-halo or mais con yelo?', null, array['🍧|Halo-halo', '🌽|Mais con yelo'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Lechon or chicken inasal?', null, array['🐖|Lechon', '🍗|Inasal'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Mango or banana?', null, array['🥭|Mango', '🍌|Banana'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Pandesal or puto?', 'Puto = steamed rice cake.', array['🥖|Pandesal', '🍙|Puto'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Puso or plain rice?', 'Puso = rice cooked in a woven coconut-leaf pouch, popular in Cebu.', array['🍙|Puso', '🍚|Plain rice'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Tinola or humba?', 'Humba = sweet-savory braised pork.', array['🍲|Tinola', '🥘|Humba'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Breakfast at home or at a carinderia?', 'Carinderia = small local eatery.', array['🏠|At home', '🍽️|Carinderia'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'food', 'Dried danggit or tuyo?', 'Both are dried fish, a classic breakfast side.', array['🐟|Danggit', '🐠|Tuyo'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'weather', 'Cold weather or hot weather?', null, array['❄️|Cold', '☀️|Hot'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'weather', 'Rain or sunshine?', null, array['🌧️|Rain', '🌞|Sunshine'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'weather', 'Sea or river?', null, array['🌊|Sea', '🏞️|River'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'weather', 'Beach or mountains?', null, array['🏖️|Beach', '⛰️|Mountains'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Christmas or New Year?', null, array['🎄|Christmas', '🎆|New Year'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Teleserye or K-drama?', null, array['📺|Teleserye', '🇰🇷|K-drama'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Videoke or dance floor?', null, array['🎤|Videoke', '💃|Dance floor'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Text or call?', null, array['💬|Text', '📞|Call'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Jeepney or tricycle?', null, array['🚌|Jeepney', '🛺|Tricycle'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Barkada time or family time?', 'Barkada = your group of close friends.', array['🧑‍🤝‍🧑|Barkada', '👨‍👩‍👧|Family'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Tsinelas or sneakers?', 'Tsinelas = flip-flops, the national footwear!', array['👡|Tsinelas', '👟|Sneakers'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Simbang Gabi or Noche Buena?', 'Simbang Gabi = nine dawn masses before Christmas. Noche Buena = Christmas Eve feast.', array['⛪|Simbang Gabi', '🍽️|Noche Buena'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Videoke night or movie night?', null, array['🎙️|Videoke night', '🎬|Movie night'], null, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('this-or-that-pinoy', 'life', 'Cook at home or eat out?', null, array['🍳|Cook at home', '🍴|Eat out'], null, 'choice', 'easy', 10);
 
-  -- Tanong: Pinoy Trivia 🌴
+  -- Pinoy & Visayas Trivia 🌴
   insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'bisaya-trivia', 'Tanong: Pinoy Trivia 🌴', 'Trivia bahin sa Pilipinas, Visayas, pagkaon ug kultura. Sino ang mas nahibalo?', '1. Mogawas ang pangutana nga naay upat ka tubag (4 choices).
-2. Tubaga sa sulod sa oras (before the timer ends).
-3. Ang saktong tubag naay puntos.
-4. Kinsa ang mas daghan og puntos, siya ang daog (friendly lang!).
-English hints are shown under each question.', c.id, 'trivia', '{"emoji": "🌴", "from": "#2563EB", "to": "#F59E0B"}'::jsonb, array['ldr','together'], 'medium', array['bisaya', 'pinoy', 'funny'], '{}'::jsonb, 10, 25, 12, true, 13
+  select 'pinoy-trivia', 'Pinoy & Visayas Trivia 🌴', 'Festivals, islands, food and history from the Philippines and the Visayas. Who knows more?', '1. A question appears with four answers.
+2. Answer before the timer ends.
+3. Correct answers score points.
+4. Highest score wins bragging rights (friendly only!).', c.id, 'trivia', '{"emoji": "🌴", "from": "#2563EB", "to": "#F59E0B"}'::jsonb, array['ldr','together'], 'medium', array['bisaya', 'pinoy', 'funny'], '{}'::jsonb, 10, 25, 12, true, 13
     from pairplay.game_categories c where c.slug = 'bisaya-pinoy';
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Asa makita ang Chocolate Hills?', 'Where are the Chocolate Hills?', array['Samar', 'Bohol', 'Leyte', 'Cebu'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Unsang lungsod ang gitawag nga ''Queen City of the South''?', 'Which city is called the ''Queen City of the South''?', array['Dumaguete', 'Cebu City', 'Iloilo City', 'Davao City'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'history', 'Kinsa ang nakig-away kang Magellan sa Mactan niadtong 1521?', 'Who fought Magellan at Mactan in 1521?', array['Rajah Humabon', 'Sultan Kudarat', 'Datu Puti', 'Lapu-Lapu'], 4, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Unsa ang labing taas nga bukid sa Pilipinas?', 'What is the highest mountain in the Philippines?', array['Mt. Mayon', 'Mt. Pulag', 'Mt. Kanlaon', 'Mt. Apo'], 4, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Unsang isla ang nailhan sa hayop nga tarsier?', 'Which island is famous for the tarsier?', array['Camiguin', 'Mindoro', 'Bohol', 'Siquijor'], 3, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'culture', 'Unsang festival ang gihimo kada Enero sa Cebu alang sa Santo Niño?', 'Which January festival in Cebu honors the Santo Niño?', array['Masskara', 'Dinagyang', 'Kadayawan', 'Sinulog'], 4, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'culture', 'Asa gihimo ang Masskara Festival?', 'Where is the Masskara Festival held?', array['Cebu City', 'Baguio', 'Bacolod', 'Davao City'], 3, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'culture', 'Asa gihimo ang Kadayawan Festival?', 'Where is the Kadayawan Festival held?', array['Tacloban', 'Zamboanga', 'Davao City', 'Iloilo City'], 3, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'food', 'Unsang lungsod ang nailhan sa ''La Paz Batchoy''?', 'Which city is known for ''La Paz Batchoy''?', array['Iloilo City', 'Tagbilaran', 'Cebu City', 'Dumaguete'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'food', 'Unsa ang ''puso'' nga sikat sa Cebu?', 'What is ''puso'' (popular in Cebu)?', array['Kanin nga giputos sa dahon sa lubi (Rice in coconut leaves)', 'Sabaw nga baboy (Pork soup)', 'Pritong isda (Fried fish)', 'Tinapay (Bread)'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'food', 'Ang ''tuslob buwa'' sa Cebu usa ka klase sa...', 'Cebu''s ''tuslob buwa'' is a kind of...', array['Ilimnon (Drink)', 'Pritong isda (Fried fish)', 'Panghimagas (Dessert)', 'Sawsawan nga gitusbokan og puso (Dipping broth for puso)'], 4, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Unsang isla ang gitawag og ''Isla del Fuego'' (Island of Fire)?', 'Which island is called ''Isla del Fuego'' (Island of Fire)?', array['Siquijor', 'Boracay', 'Bohol', 'Guimaras'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Asa makita ang Kawasan Falls?', 'Where is Kawasan Falls?', array['Badian, Cebu', 'Bohol', 'Palawan', 'Davao'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Asa ka makapanglangoy kauban ang mga whale shark?', 'Where can you swim with whale sharks?', array['Oslob, Cebu', 'Boracay', 'Baguio', 'Siargao'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Unsa ang kapital sa Pilipinas?', 'What is the capital of the Philippines?', array['Davao City', 'Quezon City', 'Manila', 'Cebu City'], 3, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Pila ka isla ang Pilipinas (gibana-bana)?', 'About how many islands does the Philippines have?', array['1,000', '12,000', '3,500', '7,641'], 4, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'culture', 'Unsa ang nasyonal nga sayaw nga gigamitan og kawayan?', 'Which national dance uses bamboo poles?', array['Tinikling', 'Pandanggo', 'Cariñosa', 'Singkil'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'culture', 'Unsa ang gitawag nga siyam ka buntag nga misa sa wala pa ang Pasko?', 'What are the nine dawn masses before Christmas called?', array['Simbang Gabi', 'Santacruzan', 'Pabasa', 'Flores de Mayo'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Asa ang ''Island Born of Fire'' nga naay Sunken Cemetery?', 'Which ''Island Born of Fire'' has a Sunken Cemetery?', array['Camiguin', 'Mindoro', 'Siquijor', 'Samar'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'geography', 'Unsang siyudad ang gitawag og ''City of Gentle People''?', 'Which city is called the ''City of Gentle People''?', array['Dumaguete', 'Tagum', 'Ormoc', 'Cebu City'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'history', 'Kinsa ang nasyonal nga bayani sa Pilipinas?', 'Who is the national hero of the Philippines?', array['Jose Rizal', 'Apolinario Mabini', 'Emilio Aguinaldo', 'Andres Bonifacio'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'culture', 'Unsa ang nasyonal nga bulak sa Pilipinas?', 'What is the national flower of the Philippines?', array['Rosas', 'Sampaguita', 'Gumamela', 'Santan'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'food', 'Taga-asa ang ''chicken inasal''?', 'Where is ''chicken inasal'' from?', array['Zamboanga', 'Bacolod', 'Baguio', 'Cebu City'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('bisaya-trivia', 'history', 'Kanus-a ang Independence Day sa Pilipinas?', 'When is Philippine Independence Day?', array['Hulyo 4 (July 4)', 'Hunyo 12 (June 12)', 'Disyembre 30 (December 30)', 'Agosto 21 (August 21)'], 2, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'Where are the Chocolate Hills?', null, array['Cebu', 'Leyte', 'Bohol', 'Samar'], 3, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'Which city is called the "Queen City of the South"?', null, array['Dumaguete', 'Iloilo City', 'Davao City', 'Cebu City'], 4, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'history', 'Who fought Magellan at Mactan in 1521?', null, array['Lapu-Lapu', 'Datu Puti', 'Sultan Kudarat', 'Rajah Humabon'], 1, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'What is the highest mountain in the Philippines?', null, array['Mt. Apo', 'Mt. Mayon', 'Mt. Pulag', 'Mt. Kanlaon'], 1, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'Which island is famous for the tarsier?', null, array['Camiguin', 'Bohol', 'Mindoro', 'Siquijor'], 2, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'culture', 'Which January festival in Cebu honors the Santo Niño?', null, array['Masskara', 'Sinulog', 'Dinagyang', 'Kadayawan'], 2, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'culture', 'Where is the Masskara Festival held?', null, array['Cebu City', 'Bacolod', 'Baguio', 'Davao City'], 2, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'culture', 'Where is the Kadayawan Festival held?', null, array['Iloilo City', 'Davao City', 'Zamboanga', 'Tacloban'], 2, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'food', 'Which city is known for La Paz batchoy?', null, array['Iloilo City', 'Dumaguete', 'Tagbilaran', 'Cebu City'], 1, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'food', 'What is "puso", popular in Cebu?', null, array['Pork soup', 'A kind of bread', 'Rice cooked in a woven coconut-leaf pouch', 'Fried fish'], 3, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'food', 'Cebu''s "tuslob buwa" is best described as...', 'Diners dip puso into a rich, savory pork-based broth.', array['A dessert', 'A dipping broth eaten with puso', 'A drink', 'Fried fish'], 2, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'Which island is nicknamed the "Island of Fire" (Isla del Fuego)?', null, array['Siquijor', 'Boracay', 'Bohol', 'Guimaras'], 1, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'Where is Kawasan Falls?', null, array['Bohol', 'Davao', 'Badian, Cebu', 'Palawan'], 3, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'Where can you famously swim near whale sharks?', null, array['Boracay', 'Siargao', 'Oslob, Cebu', 'Baguio'], 3, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'What is the capital of the Philippines?', null, array['Manila', 'Davao City', 'Cebu City', 'Quezon City'], 1, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'About how many islands does the Philippines have?', null, array['12,000', '1,000', '3,500', '7,641'], 4, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'culture', 'Which national dance uses bamboo poles?', null, array['Cariñosa', 'Tinikling', 'Pandanggo', 'Singkil'], 2, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'culture', 'What are the nine dawn masses before Christmas called?', null, array['Flores de Mayo', 'Simbang Gabi', 'Pabasa', 'Santacruzan'], 2, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'Which "Island Born of Fire" has a Sunken Cemetery?', null, array['Samar', 'Mindoro', 'Camiguin', 'Siquijor'], 3, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'geography', 'Which city is called the "City of Gentle People"?', null, array['Cebu City', 'Ormoc', 'Tagum', 'Dumaguete'], 4, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'history', 'Who is the national hero of the Philippines?', null, array['Apolinario Mabini', 'Andres Bonifacio', 'Jose Rizal', 'Emilio Aguinaldo'], 3, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'culture', 'What is the national flower of the Philippines?', null, array['Rose', 'Gumamela', 'Sampaguita', 'Santan'], 3, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'food', 'Where does chicken inasal come from?', null, array['Cebu City', 'Zamboanga', 'Baguio', 'Bacolod'], 4, 'choice', 'easy', 10);
+  perform pairplay_private.seed_q2('pinoy-trivia', 'history', 'When is Philippine Independence Day?', null, array['July 4', 'August 21', 'December 30', 'June 12'], 4, 'choice', 'easy', 10);
 
-  -- Unsa Ni? Bisaya Words 📖
+  -- Fiesta Truth or Dare 🎭
   insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'unsa-ni', 'Unsa Ni? Bisaya Words 📖', 'Bisaya vocabulary quiz. Tun-i ang pulong sa imong palangga (learn each other’s words)!', '1. Mogawas ang usa ka Bisaya nga pulong.
-2. Pili-a ang saktong pasabot (pick the right meaning).
-3. Perfect para sa partner nga dili Bisaya, o para i-test ang imong kahibalo!
-Tandaan: kini nga game mao ang Bisaya vocabulary quiz.', c.id, 'trivia', '{"emoji": "📖", "from": "#0EA5E9", "to": "#8B5CF6"}'::jsonb, array['ldr','together'], 'easy', array['bisaya', 'pinoy', 'funny'], '{}'::jsonb, 10, 20, 8, false, 14
-    from pairplay.game_categories c where c.slug = 'bisaya-pinoy';
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''palangga''?', 'What does ''palangga'' mean?', array['Food', 'Clothes', 'Beloved / dear', 'House'], 3, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''lami''?', 'What does ''lami'' mean?', array['Delicious', 'Hot (temperature)', 'Expensive', 'Sleepy'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''gwapa / gwapo''?', 'What does ''gwapa / gwapo'' mean?', array['Pretty / handsome', 'Rich', 'Tall', 'Funny'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''salamat''?', 'What does ''salamat'' mean?', array['Sorry', 'Goodbye', 'Please', 'Thank you'], 4, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''mingaw''?', 'What does ''mingaw'' mean?', array['Sleepy', 'Angry', 'Lonely / missing someone', 'Hungry'], 3, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''nindot''?', 'What does ''nindot'' mean?', array['Heavy', 'Nice / beautiful', 'Late', 'Small'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''kapoy''?', 'What does ''kapoy'' mean?', array['Hungry', 'Tired', 'Happy', 'Cold'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''gutom''?', 'What does ''gutom'' mean?', array['Tired', 'Full', 'Hungry', 'Thirsty'], 3, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''busog''?', 'What does ''busog'' mean?', array['Hungry', 'Sleepy', 'Drunk', 'Full (from eating)'], 4, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''init''?', 'What does ''init'' mean?', array['Sweet', 'Wet', 'Hot', 'Cold'], 3, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''bugnaw''?', 'What does ''bugnaw'' mean?', array['Dry', 'Bitter', 'Cold', 'Hot'], 3, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''dako''?', 'What does ''dako'' mean?', array['Small', 'Big', 'Fast', 'Slow'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''gamay''?', 'What does ''gamay'' mean?', array['Heavy', 'Big', 'Tall', 'Small'], 4, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''daghan''?', 'What does ''daghan'' mean?', array['Many / a lot', 'Slow', 'Few', 'None'], 1, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''ayaw''?', 'What does ''ayaw'' mean?', array['Please', 'Don''t', 'Later', 'Yes'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''maayo''?', 'What does ''maayo'' mean?', array['Cheap', 'Late', 'Bad', 'Good / fine'], 4, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''dali''?', 'What does ''dali'' mean?', array['Slow', 'Quick / hurry', 'Wait', 'Sleep'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''hinay''?', 'What does ''hinay'' mean?', array['Heavy', 'Slow / gentle', 'Loud', 'Fast'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''unya''?', 'What does ''unya'' mean?', array['Never', 'Later / then', 'Yesterday', 'Now'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''bitaw''?', 'What does ''bitaw'' mean?', array['Maybe', 'Indeed / really', 'Never', 'Tomorrow'], 2, 'choice', 'easy', 10);
-  perform pairplay_private.seed_q2('unsa-ni', 'pulong', 'Unsay pasabot sa ''Gihigugma tika''?', 'What does ''Gihigugma tika'' mean?', array['See you tomorrow', 'I am hungry', 'I miss you', 'I love you'], 4, 'choice', 'easy', 10);
-
-  -- Pangutana sa Kasing-kasing 💭
-  insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'kasing-kasing', 'Pangutana sa Kasing-kasing 💭', 'Lalom nga estorya sa Bisaya: pangutana nga makapaduol sa kasing-kasing. Walay puntos, kahiusa ra.', '1. Mogawas ang pangutana.
-2. Isulat ang imong matinud-anon nga tubag (honest answer).
-3. I-reveal ninyo duha, unya mag-istorya (talk about it).
-4. Walay puntos. Laktawan ang dili nimo gusto tubagon.
-English hints are shown under each question.', c.id, 'open_share', '{"emoji": "💭", "from": "#7C3AED", "to": "#0EA5E9"}'::jsonb, array['ldr','together'], 'medium', array['bisaya', 'pinoy', 'deep', 'romantic', 'future-together'], '{}'::jsonb, 7, null, 25, false, 15
-    from pairplay.game_categories c where c.slug = 'deep-conversations';
-  perform pairplay_private.seed_q2('kasing-kasing', 'pagsugod', 'Unsa ang gamay nga butang nga akong gibuhat nga nakapalipay sa imong adlaw?', 'What small thing do I do that makes your day better?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'pagsugod', 'Kanus-a ka labing gibati nga gipabilhan nako?', 'When do you feel most appreciated by me?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'pagsugod', 'Unsa ang labing nindot nga handumanan nato nga kanunay nimong hinumdoman?', 'What is our best memory that you always remember?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'gibati', 'Unsay gusto nimo nga masabtan nako bahin nimo?', 'What do you wish I understood about you?', null, null, 'text', 'medium', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'gibati', 'Unsa ang imong gibati kung naay problema ta?', 'How do you feel when we have a problem?', null, null, 'text', 'medium', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'gibati', 'Unsa ang nakapabati nimo nga luwas nga mopaambit og lisud nga butang nako?', 'What helps you feel safe sharing hard things with me?', null, null, 'text', 'medium', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'gibati', 'Unsaon nimo pagpakita sa gugma kung walay mga pulong?', 'How do you show love without words?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'kaugalingon', 'Unsa ang imong gipasigarbo sa imong kaugalingon karong tuiga?', 'What are you proud of in yourself this year?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'kaugalingon', 'Unsa ang gusto nimo nga usbon sa imong kaugalingon?', 'What do you want to change about yourself?', null, null, 'text', 'medium', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'kaugalingon', 'Unsa ang labing malisud nga naagian nimo, ug unsay nakat-onan nimo?', 'What is the hardest thing you have been through, and what did you learn?', null, null, 'text', 'medium', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'kaugalingon', 'Unsa ang imong pagtan-aw sa kalampusan?', 'How do you define success?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'relasyon', 'Unsaon nimo pagpasabot ang maayong relasyon?', 'How would you describe a healthy relationship?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'relasyon', 'Unsa nga tradisyon ang gusto nimo nga atong sugdan?', 'What tradition would you like us to start?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'relasyon', 'Unsa ang gusto nimo nga atong buhaton sa umaabot?', 'What do you want us to do in the future?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'relasyon', 'Unsa ang pinakagamay nga butang nga nakapahigugma nimo nako?', 'What is the smallest thing that made you fall for me?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'damgo', 'Unsay damgo nga wala pa nimo mahisgoti kang bisan kinsa?', 'What dream have you never told anyone?', null, null, 'text', 'medium', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'damgo', 'Unsaon nako pagsuporta sa imong mga damgo karon?', 'How can I support your dreams right now?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'damgo', 'Asa nimo gusto nga mopuyo kita sa umaabot?', 'Where would you like us to live in the future?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'pamilya', 'Unsay nakat-onan nimo sa imong pamilya bahin sa gugma?', 'What did you learn about love from your family?', null, null, 'text', 'medium', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'pamilya', 'Unsa nga klase sa balay ang gusto nimo nga atong tukoron?', 'What kind of home do you want us to build?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'pamilya', 'Unsa ang imong gipaabot nga kahimtang nato sa lima ka tuig?', 'Where do you picture us in five years?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'pagsalig', 'Unsaon nato pagsulbad sa atong mga di-pagsinabtanay?', 'How should we handle our disagreements?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'pagsalig', 'Unsa ang kinahanglan nako buhaton aron mas mabati nimo nga gipaminaw ka?', 'What can I do so you feel more heard?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'pagsalig', 'Kanus-a ka labing nalipay nga kauban ako?', 'When were you happiest with me?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('kasing-kasing', 'pagsalig', 'Unsa ang imong paborito nga paagi sa pagpakita og gugma sa imong palangga?', 'What is your favorite way to show love to your partner?', null, null, 'text', 'easy', 10);
-
-  -- Handumanan 📸
-  insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'handumanan', 'Handumanan 📸', 'Memory Lane sa Bisaya. Hinumdomi ba ninyo ang inyong istorya? Parehas ba ang inyong tubag?', '1. Mogawas ang pangutana bahin sa inyong relasyon.
-2. Isulat ang imong hinumdoman.
-3. I-reveal ninyo duha.
-4. Kung parehas ang handumanan, parehas ang puntos. Pwede ka usab maghimo og kaugalingong pangutana sa game page.
-English hints are shown under each question.', c.id, 'compare_judge', '{"emoji": "📸", "from": "#EC4899", "to": "#7C3AED"}'::jsonb, array['ldr','together'], 'easy', array['bisaya', 'pinoy', 'romantic', 'love-romance'], '{}'::jsonb, 8, null, 15, false, 16
-    from pairplay.game_categories c where c.slug = 'memory-lane';
-  perform pairplay_private.seed_q2('handumanan', 'sugod', 'Asa ta una nagkita?', 'Where did we first meet?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'sugod', 'Unsa ang una nimong namatikdan nako?', 'What did you first notice about me?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'sugod', 'Unsa ang giistoryahan nato sa una nato nga tawag o chat?', 'What did we talk about in our first call or chat?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'sugod', 'Kinsa ang unang miingon og Gihigugma tika, ug asa mi?', 'Who first said "I love you", and where were we?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'date', 'Unsa ang una nato nga date?', 'What was our first date?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'date', 'Unsa ang atong gikaon sa una nato nga date?', 'What did we eat on our first date?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'date', 'Unsa ang imong gisul-ob sa una nato nga date?', 'What did you wear on our first date?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'date', 'Unsa nga pelikula ang una nato nga gitan-aw?', 'What was the first movie we watched together?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'date', 'Unsa ang labing nindot nga date nato?', 'What was our best date ever?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'gasa', 'Unsa ang una nakong gasa kanimo?', 'What was the first gift I gave you?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'biyahe', 'Asa ang atong unang biyahe nga magkauban?', 'Where was our first trip together?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'biyahe', 'Asa ang sunod nga lugar nga gusto natong adtoan?', 'What is the next place we both want to visit?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'kataw-anan', 'Unsa ang labing kataw-anan nga nahitabo kanato?', 'What is the funniest thing that happened to us?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'kataw-anan', 'Unsa ang atong inside joke?', 'What is our inside joke?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'kataw-anan', 'Unsa ang labing makaulaw nga higayon nato?', 'What was our most embarrassing moment?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'kita', 'Unsa ang atong kanta?', 'What is our song?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'kita', 'Unsa ang atong gagmay nga ritwal matag adlaw?', 'What is our small daily ritual?', null, null, 'text', 'easy', 10);
-  perform pairplay_private.seed_q2('handumanan', 'kita', 'Kanus-a ka nakaingon nga kini na gyud ang tawo?', 'When did you think "this is the one"?', null, null, 'text', 'easy', 10);
-
-  -- Tinuod o Hagit 🎭
-  insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'tinuod-o-hagit', 'Tinuod o Hagit 🎭', 'Truth or Dare nga Bisaya-style: tinuod nga tubag o kataw-anan nga hagit. Pwede ka molaktaw, walay silot!', '1. Mopili og Tinuod (Truth), Hagit (Dare) o Random.
-2. Tubaga ang tinuod o buhata ang hagit.
-3. Pwede nimo laktawan ang bisan unsa nga dili ka komportable, walay silot.
-4. Ang nahuman nga hagit naay puntos.
-English hints are shown under each card.', c.id, 'truth_dare', '{"emoji": "🎭", "from": "#DC2626", "to": "#7C3AED"}'::jsonb, array['ldr','together'], 'medium', array['bisaya', 'pinoy', 'funny', 'romantic'], '{}'::jsonb, 10, null, 20, false, 17
+  select 'fiesta-truth-or-dare', 'Fiesta Truth or Dare 🎭', 'Truth or Dare with fiesta energy: videoke confessions, family stories and playful dares. Skip anything, no penalty.', '1. Take turns choosing Truth, Dare or Random.
+2. Answer the truth or do the dare.
+3. Skip anything you are not comfortable with, always free.
+4. Completed dares score points.', c.id, 'truth_dare', '{"emoji": "🎉", "from": "#DC2626", "to": "#7C3AED"}'::jsonb, array['ldr','together'], 'medium', array['bisaya', 'pinoy', 'funny', 'romantic'], '{}'::jsonb, 10, null, 20, false, 14
     from pairplay.game_categories c where c.slug = 'truth-or-dare';
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'funny', 'Unsa ang labing makaulaw nga nahitabo nimo sa publiko?', 'What is the most embarrassing thing that happened to you in public?', null, null, 'truth', 'easy', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'funny', 'Unsa ang pinakakataw-anan nga butang nga imong gihilakan?', 'What is the silliest thing you have cried over?', null, null, 'truth', 'easy', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'romantic', 'Kanus-a nimo nahunahuna nga gusto nimo ako?', 'When did you realize you liked me?', null, null, 'truth', 'easy', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'romantic', 'Unsa ang paborito nimong handumanan nato?', 'What is your favorite memory of us?', null, null, 'truth', 'easy', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'romantic', 'Unsa ang imong unang impresyon nako?', 'What was your first impression of me?', null, null, 'truth', 'medium', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'personal', 'Unsa ang sekreto nga proud ka bahin sa imong kaugalingon?', 'What is a secret you are proud of?', null, null, 'truth', 'medium', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'personal', 'Unsa ang damgo nimo sa bata pa ka nga wala nimo mahisgoti?', 'What childhood dream have you never told anyone?', null, null, 'truth', 'medium', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'personal', 'Unsa ang imong labing dako nga kahadlok sa relasyon?', 'What is your biggest fear in a relationship?', null, null, 'truth', 'medium', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'adventure', 'Asa nimo ko dad-on kung mag-biyahe kita ugma?', 'Where would you take me on a spontaneous trip tomorrow?', null, null, 'truth', 'easy', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'adventure', 'Unsa ang labing maisugon nga butang nga imong nasulayan?', 'What is the bravest thing you have tried?', null, null, 'truth', 'easy', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'date-night', 'Unsa ang perpekto nimo nga date gikan sugod hangtod katapusan?', 'What is your perfect date from start to finish?', null, null, 'truth', 'easy', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'date-night', 'Unsa ang bag-ong butang nga gusto nimo nga atong sulayan?', 'What new thing would you love us to try?', null, null, 'truth', 'easy', 5);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'funny', 'Mag-sayaw og tinikling sa sala sulod sa 30 segundos.', 'Dance tinikling in the living room for 30 seconds.', null, null, 'dare', 'easy', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'funny', 'Kantaha ang imong palangga og harana, bisan unsang kanta.', 'Serenade your partner with any song.', null, null, 'dare', 'easy', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'funny', 'Himoa ang imong labing maayo nga impresyon sa nanay nga nagsaway.', 'Do your best impression of a scolding mom.', null, null, 'dare', 'easy', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'funny', 'Mag-Ingles uban sa Bisaya nga accent hangtod sa imong sunod nga turno.', 'Speak English with a thick Bisaya accent until your next turn.', null, null, 'dare', 'easy', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'romantic', 'Isulti ang tulo ka rason nganong gihigugma nimo ang imong palangga.', 'Tell three reasons you love your partner.', null, null, 'dare', 'easy', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'romantic', 'Sulati og mubo nga tula sa Bisaya alang sa imong palangga ug basaha.', 'Write a short poem in Bisaya for your partner and read it aloud.', null, null, 'dare', 'easy', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'romantic', 'Sulati ang usa ka sentensya nga love note ug basaha kini.', 'Write a one-sentence love note and read it out.', null, null, 'dare', 'easy', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'personal', 'Ipakita ang katapusang litrato sa imong cellphone ug asoyon ang istorya.', 'Show the last photo on your phone and tell the story.', null, null, 'dare', 'medium', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'adventure', 'Mag-victory dance og 30 segundos nga daw nakadaog ka sa lotto.', 'Do a 30-second victory dance like you just won the lottery.', null, null, 'dare', 'easy', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'adventure', 'Planuha ang surprise nga mini-biyahe karong semanaha ug pili-a ang petsa karon.', 'Plan a surprise mini-trip this week and pick the date now.', null, null, 'dare', 'medium', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'date-night', 'Isulti ang sul-ob sa imong palangga nga daw usa ka fashion commentator.', 'Describe your partner’s outfit like a fashion commentator.', null, null, 'dare', 'easy', 10);
-  perform pairplay_private.seed_q2('tinuod-o-hagit', 'date-night', 'Pili og kanta ug mag-slow dance og usa ka minuto.', 'Pick a song and slow dance for one minute.', null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'funny', 'What is your most embarrassing videoke moment?', null, null, null, 'truth', 'easy', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'funny', 'Which of my relatives do you find the funniest, and why?', 'Tito/Tita = uncle/aunt.', null, null, 'truth', 'easy', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'funny', 'What is the silliest thing you have ever cried over?', null, null, null, 'truth', 'easy', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'romantic', 'When did you first realize you liked me?', null, null, null, 'truth', 'easy', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'romantic', 'What is your favorite memory of us so far?', null, null, null, 'truth', 'easy', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'romantic', 'What was your first impression of me?', null, null, null, 'truth', 'medium', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'personal', 'What is something you are secretly proud of?', null, null, null, 'truth', 'medium', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'personal', 'What dish reminds you most of home, and who made it?', null, null, null, 'truth', 'easy', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'personal', 'What is the best thing your parents taught you?', null, null, null, 'truth', 'medium', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'adventure', 'Where would you take me on a spontaneous trip tomorrow: Bohol, Siargao or somewhere else?', null, null, null, 'truth', 'easy', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'adventure', 'What is the bravest thing you have ever tried?', null, null, null, 'truth', 'easy', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'date-night', 'What does your perfect date look like from start to finish?', null, null, null, 'truth', 'easy', 5);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'funny', 'Dance tinikling in the living room for 30 seconds.', 'Tinikling = the bamboo-pole dance. Pretend poles are fine!', null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'funny', 'Sing the chorus of your favorite videoke song, with full drama.', null, null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'funny', 'Do your best impression of a scolding nanay (mom).', null, null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'funny', 'Be the fiesta host: invite your partner to the table with a big "Kaon na!" and serve an imaginary feast.', '"Kaon na" = "Let''s eat!"', null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'romantic', 'Tell your partner three reasons you love them.', null, null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'romantic', 'Write a short poem for your partner and read it aloud.', null, null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'romantic', 'Serenade your partner with a harana, any song.', 'Harana = a traditional serenade.', null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'personal', 'Show the last photo on your phone and tell the story.', null, null, null, 'dare', 'medium', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'adventure', 'Do a 30-second victory dance like you just won the lottery.', null, null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'adventure', 'Plan a surprise mini-trip this week and pick the date now.', null, null, null, 'dare', 'medium', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'date-night', 'Describe your partner''s outfit like a fashion commentator.', null, null, null, 'dare', 'easy', 10);
+  perform pairplay_private.seed_q2('fiesta-truth-or-dare', 'date-night', 'Pick a song and slow dance for one minute.', null, null, null, 'dare', 'easy', 10);
 
-  -- Init: Pili-a Ta 🔥 (18+)
+  -- Pamilya & Pangarap 💭
   insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'init-pili-a', 'Init: Pili-a Ta 🔥 (18+)', 'Flirty Would You Rather para sa mga hamtong. Maanyag, malingaw, ug kanunay may pagtahod.', '1. Duha ka flirty nga kapilian ang mogawas.
-2. Pili-a sa tago, unya i-reveal ninyo.
-3. Parehas mo? Puntos ug kilig!
-English hints are shown under each question.
-🔥 18+ ONLY: Flirty and playful, never explicit. Both of you must be comfortable. Skip anything, any time, no penalty.', c.id, 'match_choice', '{"emoji": "🔥", "from": "#BE123C", "to": "#6D28D9"}'::jsonb, array['ldr','together'], 'spicy', array['naughty', 'bisaya', 'pinoy', 'flirty-questions', 'romantic'], '{}'::jsonb, 12, null, 10, false, 18
-    from pairplay.game_categories c where c.slug = 'init-18';
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: dugay nga halok o daghang gagmay nga halok?', 'One long kiss or many tiny kisses?', array['😘|Dugay nga halok (One long kiss)', '💋|Daghang gagmay (Many tiny kisses)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: mohilot sa imong palangga o hilutan sa imong palangga?', 'Give a massage or receive one?', array['💆|Mohilot (Give)', '🛀|Hilutan (Receive)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: bisbis nga flirty sa dalunggan o text nga flirty sa panahon sa meeting?', 'A flirty whisper in the ear or a flirty text during a meeting?', array['🗣️|Bisbis (Whisper)', '📱|Text'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: magparehas og pajama o mangawat sa hoodie sa imong palangga?', 'Matching pajamas or stealing your partner’s hoodie?', array['👯|Parehas nga pajama', '🧥|Hoodie nga gikawat'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: bubble bath nga duha o pamahaw sa higdaanan?', 'A bubble bath for two or breakfast in bed?', array['🛁|Bubble bath', '🥞|Pamahaw sa higdaanan'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'romantic', 'Unsay imong pilion: slow dance sa kusina sa tungang gabii o swimming sa tungang gabii?', 'Slow dance in the kitchen at midnight or a midnight swim?', array['💃|Slow dance', '🏊|Swimming'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'romantic', 'Unsay imong pilion: gakos hangtod sa buntag o movie marathon sa higdaanan?', 'Cuddle until morning or a movie marathon in bed?', array['🤗|Gakos hangtod buntag', '🎬|Movie marathon'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: tease sa publiko o tease pag-abot sa balay?', 'Tease in public or tease once you get home?', array['😏|Sa publiko (In public)', '🏠|Sa balay (At home)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: naughty nga sulat o bisbis sa dalunggan?', 'A naughty note or a whisper in the ear?', array['💌|Sulat (Note)', '🗣️|Bisbis (Whisper)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'romantic', 'Unsay imong pilion: candlelight dinner o picnic sa baybayon sa gabii?', 'Candlelight dinner or a beach picnic at night?', array['🕯️|Candlelight dinner', '🌌|Picnic sa baybayon'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: ikaw ang mag-lead karong gabii o ang imong palangga?', 'You take the lead tonight, or your partner does?', array['🧭|Ako (Me)', '💞|Ang akong palangga (My partner)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: halok sa liog o halok sa dalunggan?', 'A kiss on the neck or on the ear?', array['😚|Liog (Neck)', '👂|Dalunggan (Ear)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: video nga naay sayaw o selfie nga duha nga naay halok?', 'A dance video or a kissing selfie for two?', array['💃|Sayaw (Dance)', '🤳|Selfie nga naay halok'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'romantic', 'Unsay imong pilion: kandila ra ang suga o fairy lights?', 'Only candles or fairy lights?', array['🕯️|Kandila (Candles)', '✨|Fairy lights'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: compliment nga naughty o compliment nga sweet?', 'A naughty compliment or a sweet one?', array['😈|Naughty', '🥰|Sweet'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: magsul-ob og sexy karong gabii o simple pero nindot?', 'Dress up sexy tonight or simple but lovely?', array['👗|Sexy', '👕|Simple pero nindot'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: mag-flirt sa atubangan sa mga higala o sulod ra sa kwarto?', 'Flirt in front of friends or only in the bedroom?', array['👯|Atubangan sa higala', '🚪|Sulod sa kwarto'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'romantic', 'Unsay imong pilion: staycation sa hotel o weekend sa resort?', 'A hotel staycation or a resort weekend?', array['🏨|Hotel staycation', '🌴|Resort'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'romantic', 'Unsay imong pilion: pagtan-aw sa mga bituon nga duha o pagtan-aw og sine nga duha?', 'Stargazing for two or a movie for two?', array['⭐|Bituon (Stars)', '🍿|Sine (Movie)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: voice message nga naay bisbis o text nga naay init nga emoji?', 'A voice message with a whisper or a text with a spicy emoji?', array['🎙️|Voice message', '😏|Text nga naay emoji'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: hinay-hinay nga tease o diretso nga flirt?', 'Slow-burn teasing or direct flirting?', array['🔥|Hinay-hinay (Slow burn)', '😉|Diretso (Direct)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'romantic', 'Unsay imong pilion: halok sa kinabuntagon o halok sa tungang gabii?', 'A morning kiss or a midnight kiss?', array['🌅|Buntag (Morning)', '🌙|Tungang gabii (Midnight)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: hilot sa abaga o hilot sa tiil?', 'A shoulder massage or a foot massage?', array['💆|Abaga (Shoulders)', '🦶|Tiil (Feet)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-pili-a', 'flirty', 'Unsay imong pilion: surprise nga halok o surprise nga yakap gikan sa luyo?', 'A surprise kiss or a surprise hug from behind?', array['💋|Halok (Kiss)', '🤗|Yakap gikan sa luyo'], null, 'choice', 'spicy', 10);
+  select 'pamilya-pangarap', 'Pamilya & Pangarap 💭', 'Deep talk about family, hometown, values and dreams, the things that matter in Filipino and Visayan life. No points, just connection.', '1. A conversation starter appears.
+2. Write your honest answer.
+3. Reveal together, then talk about it.
+4. No points. Skip anything you prefer not to answer.
+Pamilya = family. Pangarap = dream.', c.id, 'open_share', '{"emoji": "💭", "from": "#7C3AED", "to": "#0EA5E9"}'::jsonb, array['ldr','together'], 'medium', array['bisaya', 'pinoy', 'deep', 'romantic', 'future-together'], '{}'::jsonb, 7, null, 25, false, 15
+    from pairplay.game_categories c where c.slug = 'deep-conversations';
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'family', 'What does "family comes first" mean to you in real life?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'family', 'What did your parents sacrifice for you that you only understood later?', null, null, null, 'text', 'medium', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'family', 'Who in your family shaped you the most, and how?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'family', 'How do we want to balance supporting our families with building our own life?', null, null, null, 'text', 'medium', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'family', 'How should we split holidays between both of our families?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'family', 'How would we like to care for our parents as they get older?', null, null, null, 'text', 'medium', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'hometown', 'What do you miss most about your hometown or province?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'hometown', 'What dish tastes like home to you, and what memory comes with it?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'hometown', 'Is there a family tradition (fiesta, reunion, Christmas) you want us to keep alive?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'hometown', 'Where would you love for us to live one day, and why?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'values', 'What does a healthy relationship look like to you?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'values', 'How do we handle disagreements without hurting each other?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'values', 'What helps you feel safe sharing hard things with me?', null, null, null, 'text', 'medium', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'values', 'What does faith or spirituality mean in our life together?', null, null, null, 'text', 'medium', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'values', 'What could I do so you feel more heard?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'dreams', 'What is a dream (pangarap) you have never said out loud?', 'Pangarap = dream or aspiration.', null, null, 'text', 'medium', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'dreams', 'What does success mean to you beyond money?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'dreams', 'How can I best support your goals right now?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'dreams', 'What would your ordinary Tuesday look like in five years?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'connection', 'What is a small thing I do that makes your day better?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'connection', 'When do you feel closest to me?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'connection', 'What is something you wish I understood better about you?', null, null, null, 'text', 'medium', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'connection', 'If one of us had to work far away for a while, how would we stay close?', null, null, null, 'text', 'medium', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'connection', 'What is the smallest thing that made you fall for me?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('pamilya-pangarap', 'connection', 'What tradition would you like us to start together?', null, null, null, 'text', 'easy', 10);
 
-  -- Init: Tinuod o Hagit 🔥 (18+)
+  -- Our Story, Bisaya Style 📸
   insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'init-tinuod-hagit', 'Init: Tinuod o Hagit 🔥 (18+)', 'Truth or Dare para sa mga hamtong: flirty, tease ug kilig. Pwede ka molaktaw sa bisan unsa.', '1. Mopili og Tinuod, Hagit o Random.
-2. Buhata lang kung komportable ka duha.
-3. Laktawan ang bisan unsa, walay silot.
-🔥 18+ ONLY: Flirty and playful, never explicit. Both of you must be comfortable. Skip anything, any time, no penalty.', c.id, 'truth_dare', '{"emoji": "😈", "from": "#9F1239", "to": "#7C3AED"}'::jsonb, array['ldr','together'], 'spicy', array['naughty', 'bisaya', 'pinoy', 'flirty-questions', 'romantic'], '{}'::jsonb, 10, null, 20, false, 19
-    from pairplay.game_categories c where c.slug = 'init-18';
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Unsa ang pinakaunang naughty nga hunahuna nimo bahin nako?', 'What was your very first naughty thought about me?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Unsa ang labing init nga parte nako para nimo?', 'What is the sexiest thing about me to you?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Asa ang paborito nimong lugar nga mahalokan?', 'Where is your favorite place to be kissed?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'romantic', 'Unsa ang imong labing romantiko nga fantasy nga date?', 'What is your most romantic fantasy date?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Unsa ang naghimo nimo nga mamula kung ako ang naa?', 'What makes you blush when I am around?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Unsa ang labing init nga kanta para nimo?', 'What is the sexiest song to you?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'romantic', 'Unsa ang gamay nga butang nga akong mabuhat nga makapakilig nimo?', 'What little thing can I do that gives you butterflies?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Unsa ang imong paborito nga sul-ob nako?', 'What is your favorite outfit on me?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Unsa ang labing naughty nga mensahe nga imong gihunahuna nga ipadala nako?', 'What is the naughtiest message you have thought of sending me?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'romantic', 'Unsa ang labing mapangahas nga date nga gusto nimong sulayan?', 'What is the boldest date idea you want to try?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Kanus-a ka labing nakilig nako?', 'When did I give you the most kilig (butterflies)?', null, null, 'truth', 'spicy', 5);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Halokan ang liog sa imong palangga sulod sa 10 segundos.', 'Kiss your partner’s neck for 10 seconds (only if you are both comfortable).', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Bisbisi ang imong palangga og usa ka naughty nga sekreto.', 'Whisper one naughty secret to your partner.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'romantic', 'Mag-slow dance og usa ka minuto nga hugot ang gakos.', 'Slow dance for one minute, held close.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Hilotan ang abaga sa imong palangga sulod sa usa ka minuto.', 'Massage your partner’s shoulders for one minute.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Mag-pose nga daw model sa magasin ug sulayi ang imong labing init nga tan-aw.', 'Pose like a magazine model and try your smoldering look.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'romantic', 'Isulti ang tulo ka butang nga labing gusto nimo sa imong palangga, naay tease.', 'Name three things you love most about your partner, with a little tease.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Hatagi ang imong palangga og usa ka dugay nga halok.', 'Give your partner one long kiss.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Mag-voice message og naughty nga good night ug i-play kini.', 'Record a naughty good-night voice message and play it.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Mag-eye contact og 30 segundos nga walay pagkatawa.', '30 seconds of eye contact without laughing.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Bisbisi ang imong paborito nga ngalan nga itawag nimo sa imong palangga.', 'Whisper the nickname you love calling your partner.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'romantic', 'Hugot nga yakap og usa ka minuto ug isulti ang imong gibati.', 'A tight one-minute hug while you say how you feel.', null, null, 'dare', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-tinuod-hagit', 'flirty', 'Pili og usa ka nindot nga parte sa imong palangga ug pasalamati kini.', 'Pick one thing you adore about your partner’s looks and compliment it.', null, null, 'dare', 'spicy', 10);
+  select 'our-story-bisaya', 'Our Story, Bisaya Style 📸', 'Memory Lane with a Visayan twist: first fiesta, first lunch with the family, first pasalubong. Do your memories match?', '1. A question about your relationship appears.
+2. Write what you remember.
+3. Reveal together.
+4. If your memories match, you both score. Add your own questions from the game page.', c.id, 'compare_judge', '{"emoji": "📸", "from": "#EC4899", "to": "#7C3AED"}'::jsonb, array['ldr','together'], 'easy', array['bisaya', 'pinoy', 'romantic', 'love-romance'], '{}'::jsonb, 8, null, 15, false, 16
+    from pairplay.game_categories c where c.slug = 'memory-lane';
+  perform pairplay_private.seed_q2('our-story-bisaya', 'beginnings', 'Where did we first meet?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'beginnings', 'What did you first notice about me?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'beginnings', 'What did we talk about the very first time we chatted?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'beginnings', 'Who first said "I love you", and where were we?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'dates', 'What was our first date?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'dates', 'What did we eat on our first date?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'dates', 'What did you wear on our first date?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'dates', 'What was the first movie or show we watched together?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'dates', 'What was our best date ever?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'family', 'What was it like the first time I met your family?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'family', 'What was the first meal we shared with the family?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'family', 'What was the first fiesta, Christmas or reunion we spent together?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'gifts', 'What was the first gift I gave you?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'gifts', 'What was the first pasalubong we brought each other?', 'Pasalubong = a gift brought back from a trip.', null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'trips', 'Where was our first trip together?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'trips', 'Which place do we both want to visit next?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'funny', 'What is the funniest thing that has happened to us?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'funny', 'What is our favorite videoke song to sing together?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'us', 'What is our song?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('our-story-bisaya', 'us', 'What is a small daily ritual that is just ours?', null, null, null, 'text', 'easy', 10);
 
-  -- Init: Kilala Ko Ka? 🔥 (18+)
+  -- How Well Do You Know Me? Bisaya Edition 🧠
   insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'init-kilala-ko-ka', 'Init: Kilala Ko Ka? 🔥 (18+)', 'Naughty guessing game: ang usa motubag og tinuod, ang usa mohuna-huna. Ang bida ang mohukom.', '1. Ang bida sa round motubag og tinuod bahin sa iyang kaugalingon.
-2. Ang iyang palangga mohuna-huna sa iyang tubag.
-3. I-reveal ninyo; ang bida ang mohukom kung saktong tubag.
-4. Saktong tubag = puntos sa naghuna-huna.
-🔥 18+ ONLY: Flirty and playful, never explicit. Both of you must be comfortable. Skip anything, any time, no penalty.', c.id, 'guess_subject', '{"emoji": "😏", "from": "#BE185D", "to": "#4C1D95"}'::jsonb, array['ldr','together'], 'spicy', array['naughty', 'bisaya', 'pinoy', 'flirty-questions', 'romantic'], '{}'::jsonb, 8, null, 15, false, 20
-    from pairplay.game_categories c where c.slug = 'init-18';
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong paborito nga lugar nga mahalokan?', 'What is your favorite place to be kissed?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong labing init nga kanta?', 'What is your sexiest song?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong ideal nga romantiko nga gabii?', 'What is your ideal romantic night?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong pinakagusto sa akong sul-ob?', 'What do you like most that I wear?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong paborito nga nickname alang nako?', 'What is your favorite nickname for me?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong paboritong klase sa halok: dali o dugay?', 'Your favorite kind of kiss: quick or long?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang una nimong namatikdan nako nga nakapakilig nimo?', 'What did you first notice about me that gave you butterflies?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong turn-on nga kinaiya sa usa ka tawo?', 'What personality trait turns you on?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Asa nimo gusto nga mag-getaway kita nga duha ra?', 'Where would you like a romantic getaway for two?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong paborito nga oras sa adlaw para sa gakos?', 'What is your favorite time of day to cuddle?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang gusto nimo nga akong isul-ob sa atong sunod nga date?', 'What would you like me to wear on our next date?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa nga emoji ang labing naughty para nimo?', 'Which emoji is the naughtiest to you?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong labing init nga handumanan nato?', 'What is your hottest memory of us?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang labing nindot nga compliment nga imong nadawat?', 'What is the best compliment you have received?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong ideal nga date night sa balay?', 'What is your ideal date night in?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong paboritong parte sa akong pagkatawo?', 'What is your favorite thing about me physically?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang labing gusto nimo nga paagi nga mahigugma?', 'What is your favorite way to be loved?', null, null, 'text', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kilala-ko-ka', 'init', 'Unsa ang imong gihunahuna nga buhaton nato sa atong sunod nga adlaw nga libre?', 'What do you imagine us doing on our next free day?', null, null, 'text', 'spicy', 10);
+  select 'kilala-bisaya', 'How Well Do You Know Me? Bisaya Edition 🧠', 'One of you answers about themselves (comfort food, videoke song, what they say when surprised), the other guesses. Very Visayan, very fun.', '1. The star of the round answers honestly about themselves.
+2. Their partner guesses what they said.
+3. Answers stay hidden until both are in, then are revealed together.
+4. The star decides if the guess was right. Right guesses score points.', c.id, 'guess_subject', '{"emoji": "🧠", "from": "#8B5CF6", "to": "#F59E0B"}'::jsonb, array['ldr','together'], 'easy', array['bisaya', 'pinoy', 'funny', 'get-to-know-each-other'], '{}'::jsonb, 10, null, 15, false, 17
+    from pairplay.game_categories c where c.slug = 'who-knows-who-better';
+  perform pairplay_private.seed_q2('kilala-bisaya', 'food', 'What is your go-to comfort food on a rainy day?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'food', 'What is your favorite street food?', 'Think barbecue, ngohiong, fish balls or bibingka.', null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'food', 'Which dish do you always ask for seconds of at a fiesta?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'food', 'What would you cook to impress my parents?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'food', 'What is your favorite pasalubong to bring home?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'habits', 'What do you say when you are surprised or shocked?', 'Like "Hala!", "Oy!", "Bitaw!" or "Ay!".', null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'habits', 'What is your videoke go-to song?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'habits', 'What is your most-used phrase in texts?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'habits', 'What time do you really wake up on a free day?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'habits', 'What is your ritual when you arrive at a relative''s house?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'places', 'What is your favorite place in the Visayas or the Philippines?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'places', 'Which beach or island is your dream trip?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'places', 'What do you miss most when you are away from home?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'feelings', 'What is your biggest commute pet peeve?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'feelings', 'What always makes you laugh?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'feelings', 'What stresses you out more than it should?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'dreams', 'What is your dream job if anything were possible?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'dreams', 'What is on your bucket list?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'us', 'What is your favorite thing we do together?', null, null, null, 'text', 'easy', 10);
+  perform pairplay_private.seed_q2('kilala-bisaya', 'us', 'What nickname do you secretly love being called?', 'Endearments like "Day", "Dong", "Inday", "Palangga" or "Mahal" are common.', null, null, 'text', 'easy', 10);
 
-  -- Init: Kani o Kana? 🔥 (18+)
+  -- Init: Would You Rather 🔥 (18+)
   insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
-  select 'init-kani-kana', 'Init: Kani o Kana? 🔥 (18+)', 'Rapid-fire flirty preferences. Parehas ba ang inyong init nga lami?', '1. Duha ka kapilian, pili-a sa tago.
-2. I-reveal ug tan-awa ang inyong match.
-3. Mosulay og talking after each round!
-🔥 18+ ONLY: Flirty and playful, never explicit. Both of you must be comfortable. Skip anything, any time, no penalty.', c.id, 'match_choice', '{"emoji": "😉", "from": "#E11D48", "to": "#F59E0B"}'::jsonb, array['ldr','together'], 'spicy', array['naughty', 'bisaya', 'pinoy', 'flirty-questions'], '{}'::jsonb, 12, null, 8, false, 21
+  select 'init-wyr', 'Init: Would You Rather 🔥 (18+)', 'Flirty would-you-rathers for adult couples. Playful, a little bold, always consensual.', '1. Two flirty choices appear.
+2. Pick secretly, then reveal together.
+3. Match? Points and kilig (butterflies)!
+🔥 18+ ONLY: Flirty and playful, never explicit. Both of you must be comfortable. Skip anything, any time, no penalty. ("Init" means hot in Bisaya.)', c.id, 'match_choice', '{"emoji": "🔥", "from": "#BE123C", "to": "#6D28D9"}'::jsonb, array['ldr','together'], 'spicy', array['naughty', 'bisaya', 'pinoy', 'flirty-questions', 'romantic'], '{}'::jsonb, 12, null, 10, false, 18
     from pairplay.game_categories c where c.slug = 'init-18';
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Dalunggan o Liog?', 'Ear or neck (kisses)?', array['👂|Dalunggan (Ear)', '😚|Liog (Neck)'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Kandila o Fairy lights?', 'Candles or fairy lights?', array['🕯️|Kandila', '✨|Fairy lights'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Slow dance o Party dance?', 'Slow dance or party dance?', array['🥰|Slow dance', '🪩|Party dance'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Bubble bath o Hot tub?', 'Bubble bath or hot tub?', array['🛁|Bubble bath', '♨️|Hot tub'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Pamahaw sa higdaanan o Romantikong hapunon?', 'Breakfast in bed or romantic dinner?', array['🥞|Pamahaw sa higdaanan', '🍷|Hapunon'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Bisbis o Text?', 'Whisper or text?', array['🗣️|Bisbis', '📱|Text'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Yakap o Halok?', 'Hug or kiss?', array['🤗|Yakap', '😘|Halok'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Flirty sa publiko o Flirty sa balay?', 'Flirty in public or at home?', array['😏|Sa publiko', '🏠|Sa balay'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Gabii o Buntag?', 'Night or morning (for romance)?', array['🌙|Gabii', '🌅|Buntag'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Hoodie o Pajama?', 'Hoodie or pajamas?', array['🧥|Hoodie', '👯|Pajama'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Voice message o Text nga naughty?', 'Naughty voice message or naughty text?', array['🎙️|Voice message', '💬|Text'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Hilot o Gakos?', 'Massage or cuddle?', array['💆|Hilot', '🤗|Gakos'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Sweet nga tease o Bold nga tease?', 'Sweet tease or bold tease?', array['🍬|Sweet', '🌶️|Bold'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Resort o Staycation?', 'Resort or staycation?', array['🌴|Resort', '🏨|Staycation'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Hinay-hinay o Diretso?', 'Slow burn or direct?', array['🔥|Hinay-hinay', '😉|Diretso'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Mata sa mata o Kupot sa kamot?', 'Eye contact or holding hands?', array['👀|Mata sa mata', '🤝|Kupot sa kamot'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Mellow nga musika o Upbeat nga musika?', 'Mellow music or upbeat music?', array['🎷|Mellow', '🎶|Upbeat'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Sine sa sinehan o Sine sa balay?', 'Cinema date or movie at home?', array['🎬|Sinehan', '🛋️|Sa balay'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Dress up o Casual?', 'Dressed up or casual?', array['👗|Dress up', '👕|Casual'], null, 'choice', 'spicy', 10);
-  perform pairplay_private.seed_q2('init-kani-kana', 'flirty', 'Sunrise gakos o Midnight gakos?', 'Sunrise cuddle or midnight cuddle?', array['🌅|Sunrise', '🌙|Midnight'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather share one long kiss, or lots of tiny kisses?', null, array['😘|One long kiss', '💋|Many tiny kisses'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather give a massage, or receive one?', null, array['💆|Give', '🛀|Receive'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather whisper something flirty in public, or send a flirty text during a meeting?', null, array['🗣️|Whisper', '📱|Text'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather wear matching pajamas, or steal your partner''s hoodie?', null, array['👯|Matching pajamas', '🧥|Steal the hoodie'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather share a bubble bath, or have breakfast in bed?', null, array['🛁|Bubble bath', '🥞|Breakfast in bed'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'romantic', 'Would you rather slow dance in the kitchen at midnight, or take a midnight swim?', null, array['💃|Slow dance', '🏊|Midnight swim'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'romantic', 'Would you rather cuddle until morning, or have a movie marathon in bed?', null, array['🤗|Cuddle till morning', '🎬|Movie marathon'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather tease in public, or tease once you get home?', null, array['😏|In public', '🏠|At home'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather get a naughty note, or a whispered message?', null, array['💌|Note', '🗣️|Whisper'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'romantic', 'Would you rather have a candlelit dinner, or a beach picnic at night?', null, array['🕯️|Candlelit dinner', '🌌|Beach picnic'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather take the lead tonight, or let your partner lead?', null, array['🧭|I lead', '💞|You lead'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather get a kiss on the neck, or on the ear?', null, array['😚|Neck', '👂|Ear'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather make a dance video together, or a cheesy kissing selfie?', null, array['💃|Dance video', '🤳|Kissing selfie'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'romantic', 'Would you rather have only candlelight, or fairy lights?', null, array['🕯️|Candles', '✨|Fairy lights'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather give a naughty compliment, or a sweet one?', null, array['😈|Naughty', '🥰|Sweet'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather dress up sexy tonight, or keep it simple but lovely?', null, array['👗|Sexy', '👕|Simple'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather flirt in front of friends, or only behind closed doors?', null, array['👯|In front of friends', '🚪|Behind closed doors'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'romantic', 'Would you rather have a hotel staycation, or a resort weekend?', null, array['🏨|Staycation', '🌴|Resort'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'romantic', 'Would you rather stargaze together, or watch a movie together?', null, array['⭐|Stargaze', '🍿|Movie'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather send a voice message with a whisper, or a text with a spicy emoji?', null, array['🎙️|Voice message', '😏|Spicy emoji'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather slow-burn teasing, or direct flirting?', null, array['🔥|Slow burn', '😉|Direct'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'romantic', 'Would you rather have a morning kiss, or a midnight kiss?', null, array['🌅|Morning', '🌙|Midnight'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather get a shoulder massage, or a foot massage?', null, array['💆|Shoulders', '🦶|Feet'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-wyr', 'flirty', 'Would you rather get a surprise kiss, or a surprise hug from behind?', null, array['💋|Kiss', '🤗|Hug from behind'], null, 'choice', 'spicy', 10);
+
+  -- Init: Truth or Dare 🔥 (18+)
+  insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
+  select 'init-truth-dare', 'Init: Truth or Dare 🔥 (18+)', 'Flirty truth or dare for adult couples: tease, kilig and playful dares. Skip anything, always free.', '1. Choose Truth, Dare or Random.
+2. Only do what you are both comfortable with.
+3. Skip anything, no penalty.
+🔥 18+ ONLY: Flirty and playful, never explicit. Both of you must be comfortable. Skip anything, any time, no penalty. ("Init" means hot in Bisaya.)', c.id, 'truth_dare', '{"emoji": "😈", "from": "#9F1239", "to": "#7C3AED"}'::jsonb, array['ldr','together'], 'spicy', array['naughty', 'bisaya', 'pinoy', 'flirty-questions', 'romantic'], '{}'::jsonb, 10, null, 20, false, 19
+    from pairplay.game_categories c where c.slug = 'init-18';
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'What was your very first naughty thought about me?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'What is the sexiest thing about me to you?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'Where is your favorite place to be kissed?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'romantic', 'What is your most romantic fantasy date?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'What makes you blush when I am around?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'What song is the sexiest to you?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'romantic', 'What little thing can I do that gives you kilig (butterflies)?', 'Kilig = that fluttery, giddy feeling of romantic excitement.', null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'What is your favorite outfit on me?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'What is the naughtiest message you have thought of sending me?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'romantic', 'What is the boldest date idea you want to try?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'When did I give you the most kilig?', null, null, null, 'truth', 'spicy', 5);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'Kiss your partner''s neck for 10 seconds (only if you are both comfortable).', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'Whisper one naughty secret to your partner.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'romantic', 'Slow dance for one minute, held close.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'Massage your partner''s shoulders for one minute.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'Pose like a magazine model and try your smoldering look.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'romantic', 'Name three things you love most about your partner, with a little tease.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'Give your partner one long kiss.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'Record a naughty good-night voice message and play it.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', '30 seconds of eye contact without laughing.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'Whisper the nickname you love calling your partner.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'romantic', 'A tight one-minute hug while you say how you feel.', null, null, null, 'dare', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-truth-dare', 'flirty', 'Pick one thing you adore about your partner''s looks and compliment it.', null, null, null, 'dare', 'spicy', 10);
+
+  -- Init: Guess Me 🔥 (18+)
+  insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
+  select 'init-guess-me', 'Init: Guess Me 🔥 (18+)', 'A flirty guessing game: one of you answers honestly, the other guesses. The star of the round decides who is right.', '1. The star of the round answers honestly about themselves.
+2. Their partner guesses.
+3. Reveal together; the star decides if the guess was right.
+4. Right guesses score points.
+🔥 18+ ONLY: Flirty and playful, never explicit. Both of you must be comfortable. Skip anything, any time, no penalty. ("Init" means hot in Bisaya.)', c.id, 'guess_subject', '{"emoji": "😏", "from": "#BE185D", "to": "#4C1D95"}'::jsonb, array['ldr','together'], 'spicy', array['naughty', 'bisaya', 'pinoy', 'flirty-questions', 'romantic'], '{}'::jsonb, 8, null, 15, false, 20
+    from pairplay.game_categories c where c.slug = 'init-18';
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is your favorite place to be kissed?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is your sexiest song?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is your ideal romantic night?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What do you like most that I wear?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is your favorite nickname for me?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'Your favorite kind of kiss: quick or long?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What did you first notice about me that gave you butterflies?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What personality trait turns you on?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'Where would you like a romantic getaway for two?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is your favorite time of day to cuddle?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What would you like me to wear on our next date?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'Which emoji is the naughtiest to you?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is your hottest memory of us?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is the best compliment you have received?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is your ideal date night in?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is your favorite thing about me physically?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What is your favorite way to be loved?', null, null, null, 'text', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-guess-me', 'init', 'What do you imagine us doing on our next free day?', null, null, null, 'text', 'spicy', 10);
+
+  -- Init: This or That 🔥 (18+)
+  insert into pairplay.games (slug, title, description, instructions, category_id, engine, theme, supported_modes, difficulty, tags, config, default_rounds, timer_seconds, duration_minutes, is_featured, sort_order)
+  select 'init-this-or-that', 'Init: This or That 🔥 (18+)', 'Rapid-fire flirty preferences. How alike are your tastes?', '1. Two options appear, pick secretly.
+2. Reveal together and compare.
+3. Talk about it after each round!
+🔥 18+ ONLY: Flirty and playful, never explicit. Both of you must be comfortable. Skip anything, any time, no penalty. ("Init" means hot in Bisaya.)', c.id, 'match_choice', '{"emoji": "😉", "from": "#E11D48", "to": "#F59E0B"}'::jsonb, array['ldr','together'], 'spicy', array['naughty', 'bisaya', 'pinoy', 'flirty-questions'], '{}'::jsonb, 12, null, 8, false, 21
+    from pairplay.game_categories c where c.slug = 'init-18';
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Ear or neck kisses?', null, array['👂|Ear', '😚|Neck'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Candles or fairy lights?', null, array['🕯️|Candles', '✨|Fairy lights'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Slow dance or party dance?', null, array['🥰|Slow dance', '🪩|Party dance'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Bubble bath or hot tub?', null, array['🛁|Bubble bath', '♨️|Hot tub'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Breakfast in bed or romantic dinner?', null, array['🥞|Breakfast in bed', '🍷|Dinner'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Whisper or text?', null, array['🗣️|Whisper', '📱|Text'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Hug or kiss?', null, array['🤗|Hug', '😘|Kiss'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Flirty in public or at home?', null, array['😏|In public', '🏠|At home'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Night or morning, for romance?', null, array['🌙|Night', '🌅|Morning'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Hoodie or pajamas?', null, array['🧥|Hoodie', '👯|Pajamas'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Naughty voice message or naughty text?', null, array['🎙️|Voice message', '💬|Text'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Massage or cuddle?', null, array['💆|Massage', '🤗|Cuddle'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Sweet tease or bold tease?', null, array['🍬|Sweet', '🌶️|Bold'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Resort or staycation?', null, array['🌴|Resort', '🏨|Staycation'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Slow burn or direct?', null, array['🔥|Slow burn', '😉|Direct'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Eye contact or holding hands?', null, array['👀|Eye contact', '🤝|Holding hands'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Mellow music or upbeat music?', null, array['🎷|Mellow', '🎶|Upbeat'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Cinema date or movie at home?', null, array['🎬|Cinema', '🛋️|At home'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Dressed up or casual?', null, array['👗|Dressed up', '👕|Casual'], null, 'choice', 'spicy', 10);
+  perform pairplay_private.seed_q2('init-this-or-that', 'flirty', 'Sunrise cuddle or midnight cuddle?', null, array['🌅|Sunrise', '🌙|Midnight'], null, 'choice', 'spicy', 10);
 
   -- ---- challenges
   insert into pairplay.challenges (title, description, kind, points) values
-    ('Padal-i og “Mingaw ko nimo”', 'Send your partner a "Mingaw ko nimo" (I miss you) message.', 'daily', 5),
-    ('Isulti ang “Salamat” og tinuod', 'Thank your partner for something specific today, in Bisaya if you can.', 'daily', 5),
-    ('Tulo ka rason nganong gihigugma tika', 'Write 3 reasons you love your partner (Bisaya or English).', 'daily', 10),
-    ('Ipadala ang imong paborito nga litrato namo', 'Send a favorite photo of the two of you and say why you love it.', 'daily', 5),
-    ('Magluto og Humba o Tinola (online)', 'Cook a Filipino dish together on a video call: humba, tinola or adobo.', 'weekly', 25),
-    ('Teleserye o K-drama marathon', 'Watch an episode together in sync and share your reactions.', 'weekly', 20),
-    ('Karaoke duet', 'Sing a duet over video call: a Bisaya classic or any OPM.', 'weekly', 20),
-    ('Harana nga video call', 'Serenade your partner over a call. Bonus points for Bisaya songs!', 'weekly', 30),
-    ('Planuha ang atong sunod nga biyahe', 'Plan a trip: Cebu, Bohol, Siargao, Davao... pick dates and a budget.', 'anytime', 25),
-    ('Kamayan nga hapunon', 'Have a kamayan (eat with hands) dinner on your date night.', 'anytime', 20),
-    ('Tinikling challenge', 'Learn tinikling basics together and record a short clip.', 'anytime', 20),
-    ('Voice message sa Bisaya', 'Record a voice message in Bisaya, or learn 3 new Bisaya words from your partner.', 'anytime', 15);
+    ('Send a "miss you" message', 'Send your partner a heartfelt "miss you" message with your favorite emoji.', 'daily', 5),
+    ('Say a real thank you', 'Thank your partner for something specific they did today.', 'daily', 5),
+    ('Three reasons I love you', 'Write 3 reasons you love your partner and send them.', 'daily', 10),
+    ('Share a childhood photo from the province', 'Send a favorite photo from your childhood or hometown, with the story behind it.', 'daily', 5),
+    ('Cook a Pinoy dish together', 'Cook a Filipino dish at the same time on a video call: sinigang, tinola, humba or adobo.', 'weekly', 25),
+    ('Teleserye or K-drama night', 'Watch an episode together in sync and share your reactions.', 'weekly', 20),
+    ('Videoke duet', 'Sing a duet over video call. Any OPM or videoke classic counts.', 'weekly', 20),
+    ('Harana over video call', 'Serenade your partner over a call, extra points for a love song from the Visayas!', 'weekly', 30),
+    ('Plan your Visayas trip', 'Plan a trip: Cebu, Bohol, Siargao, Davao... pick dates and a budget.', 'anytime', 25),
+    ('Kamayan dinner date', 'Have a kamayan dinner (eating with your hands) for your next date night.', 'anytime', 20),
+    ('Tinikling dance challenge', 'Learn the basics of tinikling together and record a short clip.', 'anytime', 20),
+    ('Send a pasalubong surprise', 'Mail or hand-deliver a small pasalubong gift to your partner, just because.', 'anytime', 25),
+    ('Share a family recipe', 'Share a family recipe and the story behind it, then cook it together.', 'anytime', 20);
 
   -- ---- daily questions
   insert into pairplay.daily_questions (question, category) values
-    ('Unsa ang nakapalipay nimo karon? — What made you happy today?', 'bisaya'),
-    ('Unsa ang imong paborito nga pagkaon nga akong lutoon alang nimo? — What is your favorite dish I could cook for you?', 'bisaya'),
-    ('Unsay imong gipasalamatan karon? — What are you thankful for today?', 'bisaya'),
-    ('Asa ta mo-adto kung naay libre nga hapunon bisan asa? — Where would we go for a free dinner anywhere?', 'bisaya'),
-    ('Unsay kanta nga nagpahinumdom nimo nako? — What song reminds you of me?', 'bisaya'),
-    ('Unsa ang gusto nimo nga atong sulayan karong bulana? — What do you want us to try this month?', 'bisaya'),
-    ('Unsa ang nakapahimo nimo nga mingaw nako karon? — What made you miss me today?', 'bisaya'),
-    ('Unsay gamay nga butang nga akong gibuhat nga nakapalipay nimo? — What is a small thing I did that made you happy?', 'bisaya'),
-    ('Unsa ang imong paborito nga lugar sa Pilipinas ug ngano? — What is your favorite place in the Philippines and why?', 'bisaya'),
-    ('Unsa ang imong paborito nga handumanan sa pagkabata? — What is your favorite childhood memory?', 'bisaya'),
-    ('Unsa nga pagkaon ang nagpahinumdom nimo sa balay? — What food reminds you of home?', 'bisaya'),
-    ('Unsay imong gipaabot ugma? — What are you looking forward to tomorrow?', 'bisaya'),
-    ('Unsa ang gusto nimo nga ipadayon nato sa atong relasyon? — What should we keep doing in our relationship?', 'bisaya'),
-    ('Unsa ang imong paborito nga Pinoy nga pelikula o teleserye? — What is your favorite Pinoy movie or teleserye?', 'bisaya'),
-    ('Unsa ang imong labing gamay nga kalipay karong adlawa? — What is your smallest joy today?', 'bisaya'),
-    ('Kinsa ang labing gipasalamatan nimo sa imong kinabuhi? — Who are you most grateful for in your life?', 'bisaya'),
-    ('Unsa ang imong ideal nga Dominggo uban nako? — What is your ideal Sunday with me?', 'bisaya'),
-    ('Unsay imong pinakagusto sa atong istorya? — What is your favorite thing about our story?', 'bisaya');
+    ('What is a Filipino or Visayan dish that instantly makes you feel at home?', 'pinoy'),
+    ('Which fiesta, Christmas or family gathering memory makes you smile the most?', 'pinoy'),
+    ('What is your favorite place in the Philippines, and why?', 'pinoy'),
+    ('What is your favorite videoke song, and who would you duet it with?', 'pinoy'),
+    ('If we could take a trip to any island in the Visayas next month, where would we go?', 'pinoy'),
+    ('What is one thing your family does that you hope we will do too?', 'pinoy'),
+    ('What pasalubong would you bring me from a trip?', 'pinoy'),
+    ('What small thing did I do recently that made you feel cared for?', 'pinoy'),
+    ('What is your favorite Pinoy movie or teleserye, and why?', 'pinoy'),
+    ('What dish would you want to learn to cook from your family?', 'pinoy'),
+    ('What is the best advice your parents or grandparents gave you?', 'pinoy'),
+    ('What do you miss most about the province when you are far away?', 'pinoy'),
+    ('What is your idea of a perfect lazy Sunday with me?', 'pinoy'),
+    ('Which song reminds you of us?', 'pinoy'),
+    ('What are you grateful for today?', 'pinoy'),
+    ('What is your smallest joy today?', 'pinoy'),
+    ('What do you want us to keep doing in our relationship?', 'pinoy'),
+    ('Who are you most grateful for in your life, and why?', 'pinoy');
 end
 $pack$;
 

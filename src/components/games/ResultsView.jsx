@@ -8,7 +8,6 @@ import { Badge, Card } from '@/components/common/Display'
 import { LOVE_LANGUAGES, LOVE_LANGUAGE_KEYS, QUIZ_DISCLAIMER } from '@/data/loveLanguages'
 import { createRoom } from '@/services/multiplayer/roomService'
 import { useToast } from '@/contexts/ToastContext'
-import { useT } from '@/contexts/PrefsContext'
 import { compatibility, outcome, tallyTags } from '@/utils/scoring'
 import { engineHasScores } from '@/utils/room'
 import { friendlyError } from '@/utils/errors'
@@ -56,12 +55,11 @@ function CompatRing({ percent }) {
 }
 
 function TeamScore({ d }) {
-  const t = useT()
   const total = d.ranked.reduce((sum, p) => Math.max(sum, p.points), 0)
   return (
     <Card className="text-center">
       <Trophy className="mx-auto h-8 w-8 text-warning" aria-hidden />
-      <h2 className="mt-1 text-xl">{t('room.teamScore')}</h2>
+      <h2 className="mt-1 text-xl">Team score</h2>
       <p className="mt-1 text-5xl font-extrabold tabular-nums text-gradient">{total}</p>
       <p className="mt-1 text-sm text-ink-soft">You earn points together, with no winners or losers. 💞</p>
     </Card>
@@ -218,7 +216,6 @@ function Recap({ d }) {
 }
 
 export default function ResultsView({ d, standalone = false }) {
-  const t = useT()
   const navigate = useNavigate()
   const toast = useToast()
   const [again, setAgain] = useState(false)
@@ -255,7 +252,7 @@ export default function ResultsView({ d, standalone = false }) {
         <div className="text-5xl" aria-hidden>
           {d.game.theme?.emoji ?? '🎉'}
         </div>
-        <h1 className="mt-2 text-3xl">{standalone ? d.game.title : t('room.complete')}</h1>
+        <h1 className="mt-2 text-3xl">{standalone ? d.game.title : 'Game complete!'}</h1>
         <p className="text-ink-soft">{standalone ? 'Final results' : d.game.title}</p>
       </div>
 

@@ -77,7 +77,7 @@ export default function TruthDareStage({ d, rt }) {
           {q.is_custom && <Badge tone="white">💜 Yours</Badge>}
         </div>
         <h2 className="text-2xl leading-snug sm:text-3xl">{q.prompt}</h2>
-        {q.hint && showHints && <p className="mt-3 text-sm font-semibold italic text-white/85"><span aria-hidden>💬 </span><span className="sr-only">English hint: </span>{q.hint}</p>}
+        {q.hint && showHints && <p className="mt-3 text-sm font-semibold italic text-white/85"><span aria-hidden>💡 </span><span className="sr-only">Tip: </span>{q.hint}</p>}
       </div>
     </motion.div>
   )
