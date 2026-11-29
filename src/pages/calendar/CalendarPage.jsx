@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CalendarHeart, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { CalendarClock, CalendarHeart, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import RequireCouple from '@/components/couple/RequireCouple'
 import Button from '@/components/common/Button'
 import Input, { Select, Textarea } from '@/components/common/Input'
-import { Badge, Card, EmptyState, PageHeader, Skeleton } from '@/components/common/Display'
+import { Badge, Card, EmptyState, Skeleton } from '@/components/common/Display'
+import Hero, { HeroChip } from '@/components/common/Hero'
 import Modal, { ConfirmDialog } from '@/components/common/Modal'
 import { useAuth } from '@/contexts/AuthContext'
 import { useCouple } from '@/contexts/CoupleContext'
@@ -22,11 +23,11 @@ import { friendlyError } from '@/utils/errors'
 import { cn } from '@/utils/cn'
 
 const KIND = {
-  anniversary: { icon: '💍', label: 'Anniversary', dot: 'bg-blush-500' },
-  monthsary: { icon: '💞', label: 'Monthsary', dot: 'bg-blush-300' },   // generated from the anniversary date, never stored
-  birthday: { icon: '🎂', label: 'Birthday', dot: 'bg-warning' },
-  special: { icon: '✨', label: 'Special occasion', dot: 'bg-primary-500' },
-  custom: { icon: '📌', label: 'Custom', dot: 'bg-success' },
+  anniversary: { icon: '💍', label: 'Anniversary', dot: 'bg-blush-500', chip: 'bg-blush-100 text-blush-800' },
+  monthsary: { icon: '💞', label: 'Monthsary', dot: 'bg-blush-300', chip: 'bg-blush-50 text-blush-700' },   // generated from the anniversary date, never stored
+  birthday: { icon: '🎂', label: 'Birthday', dot: 'bg-warning', chip: 'bg-warning-soft text-warning-deep' },
+  special: { icon: '✨', label: 'Special occasion', dot: 'bg-primary-500', chip: 'bg-primary-100 text-primary-800' },
+  custom: { icon: '📌', label: 'Custom', dot: 'bg-success', chip: 'bg-success-soft text-success-deep' },
 }
 
 function EventModal({ open, onClose, initial, onSaved, coupleId, userId }) {
@@ -111,7 +112,18 @@ function CalendarContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={CalendarHeart} title="Our calendar" subtitle="Monthsaries, anniversaries, birthdays and the dates you don't want to forget." actions={<Button variant="love" icon={Plus} onClick={() => setEditing({})}>Add event</Button>} />
+      <Hero
+        title="Our calendar"
+        subtitle="Monthsaries, anniversaries, birthdays and the dates you don't want to forget."
+        actions={<Button variant="white" icon={Plus} onClick={() => setEditing({})}>Add event</Button>}
+      >
+        {upcoming[0] && (
+          <HeroChip icon={CalendarClock}>
+            Next: {upcoming[0].title.replace(/ [^\w\s]+$/u, '')} · {upcoming[0].left === 0 ? 'today' : upcoming[0].left === 1 ? 'tomorrow' : `in ${upcoming[0].left} days`}
+          </HeroChip>
+        )}
+        <HeroChip icon={CalendarHeart}>{(events.data ?? []).length} saved event{(events.data ?? []).length === 1 ? '' : 's'}</HeroChip>
+      </Hero>
 
       {!couple.anniversary && (
         <Card className="flex flex-col items-start gap-3 bg-soft-gradient sm:flex-row sm:items-center">
@@ -122,7 +134,7 @@ function CalendarContent() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-xl" aria-live="polite">{month.format('MMMM YYYY')}</h2>
             <div className="flex items-center gap-1">
@@ -153,14 +165,22 @@ function CalendarContent() {
                       aria-label={`${d.format('dddd, MMMM D')}${items.length ? `, ${items.length} event${items.length > 1 ? 's' : ''}` : ''}`}
                       onClick={() => setSelected(d)}
                       className={cn(
-                        'flex aspect-square min-h-11 flex-col items-center justify-start gap-0.5 rounded-xl p-1 text-sm font-bold transition-colors',
-                        inMonth ? 'text-ink' : 'text-ink-soft/50',
-                        isSel ? 'bg-primary-600 !text-white' : isToday ? 'bg-primary-100' : 'hover:bg-primary-50',
+                        'flex min-h-14 flex-col items-center justify-start gap-0.5 rounded-xl p-1 text-sm font-bold transition-colors sm:min-h-[5.5rem] sm:items-stretch sm:p-1.5',
+                        inMonth ? 'text-ink' : 'text-ink-soft/40',
+                        isSel ? 'bg-primary-600 !text-white shadow-glow' : isToday ? 'bg-primary-50 ring-2 ring-primary-300' : 'hover:bg-primary-50',
                       )}
                     >
-                      {d.date()}
-                      <span className="flex gap-0.5">
+                      <span className={cn('self-center text-sm sm:self-start', isToday && !isSel && 'flex h-6 w-6 items-center justify-center rounded-full bg-primary-600 text-xs text-white')}>{d.date()}</span>
+                      <span className="flex gap-0.5 sm:hidden">
                         {items.slice(0, 3).map((o) => <span key={o.key} className={cn('h-1.5 w-1.5 rounded-full', isSel ? 'bg-white' : KIND[o.kind].dot)} />)}
+                      </span>
+                      <span className="hidden min-w-0 flex-col gap-0.5 sm:flex">
+                        {items.slice(0, 2).map((o) => (
+                          <span key={o.key} className={cn('truncate rounded-md px-1.5 py-0.5 text-left text-[0.68rem] font-bold leading-tight', isSel ? 'bg-white/20 text-white' : KIND[o.kind].chip)}>
+                            {KIND[o.kind].icon} {o.short ?? o.title}
+                          </span>
+                        ))}
+                        {items.length > 2 && <span className={cn('px-1 text-left text-[0.65rem] font-bold', isSel ? 'text-white/80' : 'text-ink-soft')}>+{items.length - 2} more</span>}
                       </span>
                     </button>
                   )
@@ -168,6 +188,10 @@ function CalendarContent() {
               </div>
             </div>
           )}
+
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-soft" aria-label="Legend">
+            {Object.entries(KIND).map(([k, v]) => <li key={k} className="flex items-center gap-1.5"><span className={cn('h-2 w-2 rounded-full', v.dot)} aria-hidden />{v.label}</li>)}
+          </ul>
 
           <div className="mt-5 border-t border-primary-100 pt-4">
             <h3 className="text-base">{selected.format('dddd, MMMM D')}</h3>
@@ -197,18 +221,21 @@ function CalendarContent() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <h2 className="text-xl">Coming up</h2>
           {upcoming.length ? (
             <ul className="mt-3 space-y-2">
               {upcoming.map((e) => (
                 <li key={e.id} className="flex items-center gap-3 rounded-2xl bg-canvas p-3">
-                  <span className="text-xl" aria-hidden>{KIND[e.kind].icon}</span>
+                  <span className={cn('flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl text-center leading-none', e.left <= 7 ? 'bg-love-gradient text-white shadow-soft' : 'bg-white text-primary-800 shadow-soft')}>
+                    <span className="text-lg font-extrabold tabular-nums">{e.left === 0 ? '🎉' : e.left}</span>
+                    <span className="mt-0.5 text-[0.6rem] font-bold uppercase">{e.left === 0 ? 'today' : e.left === 1 ? 'day' : 'days'}</span>
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-extrabold leading-snug">{e.title}</p>
-                    <p className="text-xs font-semibold text-ink-soft">{e.next.format('MMM D, YYYY')}</p>
+                    <p className="text-sm font-extrabold leading-snug"><span aria-hidden>{KIND[e.kind].icon} </span>{e.title}</p>
+                    <p className="text-xs font-semibold text-ink-soft">{e.next.format('ddd, MMM D, YYYY')}</p>
                   </div>
-                  <Badge tone={e.left <= 7 ? 'pink' : 'gray'}>{relativeDay(e.left)}</Badge>
+                  <span className="sr-only">{relativeDay(e.left)}</span>
                 </li>
               ))}
             </ul>

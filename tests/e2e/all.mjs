@@ -5,6 +5,7 @@ import appScenarios from './scenarios/app.mjs'
 import packScenarios from './scenarios/pack.mjs'
 import occasionScenarios from './scenarios/occasions.mjs'
 import memoryScenarios from './scenarios/memories.mjs'
+import redesignScenarios from './scenarios/redesign.mjs'
 
 const kit = await createKit()
 let failed = 1
@@ -19,6 +20,8 @@ try {
   await occasionScenarios(kit)
   console.log('\nMemories on a phone & multi-photo upload')
   await memoryScenarios(kit)
+  console.log('\nPage revamp: home, daily, calendar, notifications, settings, profile, couple')
+  await redesignScenarios(kit)
 } catch (e) {
   kit.fail('harness', e)
 } finally {

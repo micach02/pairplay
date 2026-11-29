@@ -14,7 +14,7 @@ export default function Pair() {
   }[status]
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader icon={Heart} title="Your couple space" subtitle={subtitle} />
+      {status !== 'connected' && <PageHeader icon={Heart} title="Your couple space" subtitle={subtitle} />}
       {loading ? <Skeleton className="h-72 w-full rounded-3xl" /> : <PairingPanel />}
     </div>
   )

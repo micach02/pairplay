@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, CheckCheck, Mail, Send, SmilePlus, Star, Trash2 } from 'lucide-react'
 import RequireCouple from '@/components/couple/RequireCouple'
 import Button from '@/components/common/Button'
-import { EmptyState, PageHeader, Skeleton } from '@/components/common/Display'
+import Avatar from '@/components/common/Avatar'
+import { EmptyState, Skeleton } from '@/components/common/Display'
 import { ConfirmDialog } from '@/components/common/Modal'
 import { NOTE_REACTIONS, NOTE_TEMPLATES } from '@/data/loveNoteTemplates'
 import { useAuth, shownName } from '@/contexts/AuthContext'
@@ -27,7 +28,7 @@ function dayLabel(d) {
 function NotesContent() {
   useDocumentTitle('Love notes')
   const { user } = useAuth()
-  const { couple, partner } = useCouple()
+  const { couple, partner, partnerOnline } = useCouple()
   const toast = useToast()
   const [notes, setNotes] = useState(null)
   const [text, setText] = useState('')
@@ -100,16 +101,24 @@ function NotesContent() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col">
-      <PageHeader
-        icon={Mail}
-        title="Love notes"
-        subtitle={partner ? `A private little inbox with ${shownName(partner)}` : 'A private little inbox for the two of you'}
-        actions={
-          <Button variant={onlyFav ? 'primary' : 'secondary'} size="sm" icon={Star} aria-pressed={onlyFav} onClick={() => setOnlyFav((v) => !v)}>
-            Favorites
-          </Button>
-        }
-      />
+      <header className="mb-4 flex items-center gap-3 rounded-3xl border border-primary-100/70 bg-white p-4 shadow-soft">
+        <Avatar name={shownName(partner)} src={partner?.avatar_url} size="md" online={partnerOnline} className="sm:hidden" />
+        <Avatar name={shownName(partner)} src={partner?.avatar_url} size="lg" online={partnerOnline} className="hidden sm:inline-flex" />
+        <div className="min-w-0 flex-1">
+          <h1 className="flex items-center gap-2 whitespace-nowrap text-2xl leading-tight"><Mail className="h-5 w-5 text-primary-600" aria-hidden /> Love notes</h1>
+          <p className="line-clamp-1 text-sm text-ink-soft">
+            {partner ? `A private little inbox with ${shownName(partner)}` : 'A private little inbox for the two of you'}
+          </p>
+          {notes && notes.length > 0 && (
+            <p className="mt-0.5 text-xs font-bold text-primary-700">
+              {notes.length} note{notes.length === 1 ? '' : 's'} · {notes.filter((n) => n.is_favorite).length} favorite{notes.filter((n) => n.is_favorite).length === 1 ? '' : 's'}
+            </p>
+          )}
+        </div>
+        <Button variant={onlyFav ? 'primary' : 'secondary'} size="sm" icon={Star} aria-pressed={onlyFav} aria-label="Favorites" onClick={() => setOnlyFav((v) => !v)} className="shrink-0">
+          <span className="hidden sm:inline">Favorites</span>
+        </Button>
+      </header>
 
       <div className="min-h-[40dvh] space-y-3 rounded-4xl bg-white/70 p-4 shadow-soft" aria-live="polite" aria-label="Messages">
         {notes === null ? (
@@ -125,9 +134,9 @@ function NotesContent() {
             const reactions = Object.entries(n.reactions || {})
             return (
               <div key={n.id}>
-                {showDay && <p className="my-3 text-center text-xs font-bold text-ink-soft">{header}</p>}
+                {showDay && <p className="my-4 flex items-center gap-3 text-center text-xs font-bold text-ink-soft before:h-px before:flex-1 before:bg-primary-100 after:h-px after:flex-1 after:bg-primary-100"><span className="rounded-full bg-white px-3 py-1 shadow-soft">{header}</span></p>}
                 <div className={cn('group flex flex-col', mine ? 'items-end' : 'items-start')}>
-                  <div className={cn('relative max-w-[85%] rounded-3xl px-4 py-2.5 shadow-soft', mine ? 'rounded-br-lg bg-primary-600 text-white' : 'rounded-bl-lg bg-white')}>
+                  <div className={cn('relative max-w-[85%] rounded-3xl px-4 py-2.5 shadow-soft', mine ? 'rounded-br-lg bg-gradient-to-br from-primary-600 to-primary-700 text-white' : 'rounded-bl-lg border border-primary-100 bg-white')}>
                     <p className="whitespace-pre-wrap break-words font-semibold leading-relaxed">{n.body}</p>
                     {reactions.length > 0 && (
                       <span className="absolute -bottom-3 right-3 flex gap-0.5 rounded-full bg-white px-1.5 py-0.5 text-sm shadow-soft">
@@ -138,17 +147,19 @@ function NotesContent() {
                   <div className={cn('mt-1.5 flex items-center gap-1 text-xs font-semibold text-ink-soft', mine ? 'flex-row-reverse' : '')}>
                     <span>{formatTime(n.created_at)}</span>
                     {mine && (n.read_at ? <span className="inline-flex items-center gap-0.5 text-success-deep"><CheckCheck className="h-3.5 w-3.5" aria-hidden />Seen</span> : <span className="inline-flex items-center gap-0.5"><Check className="h-3.5 w-3.5" aria-hidden />Sent</span>)}
-                    <button onClick={() => act(() => toggleNoteFavorite(n.id))} aria-pressed={n.is_favorite} aria-label={n.is_favorite ? 'Remove from favorites' : 'Add to favorites'} className="rounded-lg p-1 hover:bg-primary-50">
-                      <Star className={cn('h-4 w-4', n.is_favorite && 'fill-warning text-warning')} />
-                    </button>
-                    <button onClick={() => setPicker(picker === n.id ? null : n.id)} aria-label="React" aria-expanded={picker === n.id} className="rounded-lg p-1 hover:bg-primary-50">
-                      <SmilePlus className="h-4 w-4" />
-                    </button>
-                    {mine && (
-                      <button onClick={() => setToDelete(n)} aria-label="Delete note" className="rounded-lg p-1 hover:bg-danger-soft hover:text-danger-deep">
-                        <Trash2 className="h-4 w-4" />
+                    <span className={cn('flex items-center gap-0.5 transition-opacity', !n.is_favorite && 'sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100', mine && 'flex-row-reverse')}>
+                      <button onClick={() => act(() => toggleNoteFavorite(n.id))} aria-pressed={n.is_favorite} aria-label={n.is_favorite ? 'Remove from favorites' : 'Add to favorites'} className={cn('rounded-lg p-1 hover:bg-primary-50', n.is_favorite && 'sm:opacity-100')}>
+                        <Star className={cn('h-4 w-4', n.is_favorite && 'fill-warning text-warning')} />
                       </button>
-                    )}
+                      <button onClick={() => setPicker(picker === n.id ? null : n.id)} aria-label="React" aria-expanded={picker === n.id} className="rounded-lg p-1 hover:bg-primary-50">
+                        <SmilePlus className="h-4 w-4" />
+                      </button>
+                      {mine && (
+                        <button onClick={() => setToDelete(n)} aria-label="Delete note" className="rounded-lg p-1 hover:bg-danger-soft hover:text-danger-deep">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </span>
                   </div>
                   {picker === n.id && (
                     <div className="mt-1 flex gap-1 rounded-full bg-white p-1 shadow-card" role="group" aria-label="Choose a reaction">
@@ -174,7 +185,9 @@ function NotesContent() {
         <div ref={bottom} />
       </div>
 
-      <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Quick messages">
+      {/* Composer stays reachable while you scroll a long conversation (above the phone nav) */}
+      <div className="sticky bottom-[4.75rem] z-20 -mx-2 mt-2 rounded-3xl bg-canvas/90 px-2 pb-1 pt-1 backdrop-blur md:bottom-3">
+      <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Quick messages">
         {NOTE_TEMPLATES.map((t) => (
           <button key={t} onClick={() => setText(t)} className="shrink-0 rounded-full border border-primary-200 bg-white px-3.5 py-2 text-xs font-bold text-primary-700 hover:bg-primary-50">
             {t}
@@ -215,6 +228,7 @@ function NotesContent() {
           {text.length.toLocaleString()}/{NOTE_MAX.toLocaleString()}
         </p>
       )}
+      </div>
 
       <ConfirmDialog
         open={Boolean(toDelete)}

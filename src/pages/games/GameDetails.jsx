@@ -171,6 +171,21 @@ export default function GameDetails() {
           </div>
           <h1 className="mt-3 text-3xl sm:text-4xl">{g.title}</h1>
           <p className="mt-2 max-w-2xl text-lg text-ink-soft">{g.description}</p>
+          {!isChallenges && (
+            <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="At a glance">
+              {[
+                ['Players', g.min_players === g.max_players ? `${g.max_players}` : `${g.min_players}–${g.max_players}`, '👥'],
+                ['Time', `~${g.duration_minutes} min`, '⏱️'],
+                ['Rounds', `${g.default_rounds}`, '🔁'],
+                ['Modes', [supportsLdr && 'Long-distance', supportsTogether && 'Together'].filter(Boolean).join(' · ') || '-', '🎮'],
+              ].map(([label, value, icon]) => (
+                <div key={label} className="rounded-2xl bg-canvas p-3">
+                  <dt className="text-xs font-bold text-ink-soft"><span aria-hidden>{icon}</span> {label}</dt>
+                  <dd className="mt-0.5 text-sm font-extrabold leading-snug">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </div>
       </div>
 
@@ -178,11 +193,17 @@ export default function GameDetails() {
         <div className="space-y-6 lg:col-span-3">
           <Card>
             <h2 className="text-xl">How to play</h2>
-            <ol className="mt-3 space-y-2 text-ink-soft">
-              {instructions.map((line, i) => (
-                <li key={i} className="leading-relaxed">{line}</li>
+            <ol className="mt-4 space-y-3">
+              {instructions.filter((l) => /^\d+\.\s/.test(l)).map((line, i) => (
+                <li key={i} className="flex items-start gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm font-extrabold text-primary-800" aria-hidden>{i + 1}</span>
+                  <span className="pt-1 leading-relaxed text-ink">{line.replace(/^\d+\.\s*/, '')}</span>
+                </li>
               ))}
             </ol>
+            {instructions.filter((l) => !/^\d+\.\s/.test(l)).map((note, i) => (
+              <p key={i} className={cn('mt-3 rounded-2xl p-3 text-sm font-semibold', explicit || naughty ? 'bg-rose-50 text-rose-800' : 'bg-warning-soft text-warning-deep')}>{note}</p>
+            ))}
             <p className="mt-4 rounded-2xl bg-soft-gradient p-3 text-sm font-semibold text-primary-800">💬 Skip any question or dare at any time. No penalty, ever.</p>
             {isBisaya(g) && (
               <p className="mt-3 flex items-start gap-2 rounded-2xl bg-warning-soft p-3 text-sm font-semibold text-warning-deep">

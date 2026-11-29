@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Award, CalendarHeart, Check, Flame, MessageCircleQuestion, Play, Target, Trophy, X } from 'lucide-react'
+import { Award, CalendarHeart, Check, Flame, MessageCircleQuestion, PartyPopper, Play, Target, Trophy, X } from 'lucide-react'
 import Avatar from '@/components/common/Avatar'
 import Button from '@/components/common/Button'
 import GameArt from '@/components/games/GameArt'
@@ -124,10 +124,10 @@ export function UpcomingCard({ items }) {
             <li key={m.key} className="flex items-center gap-3 rounded-2xl bg-canvas p-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-xl shadow-soft" aria-hidden>{m.icon}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-extrabold">{m.title}</p>
+                <p className="text-sm font-extrabold leading-snug">{m.title}</p>
                 <p className="text-xs font-semibold text-ink-soft">{m.date.format('ddd, MMM D')}</p>
               </div>
-              <Badge tone={m.left <= 3 ? 'pink' : 'gray'}>{relativeDay(m.left)}</Badge>
+              <Badge tone={m.left <= 3 ? 'pink' : 'gray'} className="shrink-0 whitespace-nowrap">{relativeDay(m.left)}</Badge>
             </li>
           ))}
         </ul>
@@ -271,10 +271,12 @@ export function ActivityFeed({ history, challengeHistory, milestones }) {
       {events.length ? (
         <ul className="space-y-2.5">
           {events.map((e, i) => (
-            <li key={i} className="flex items-start gap-2.5 text-sm">
-              <span className="mt-0.5" aria-hidden>{e.icon}</span>
-              <span className="flex-1 font-semibold">{e.text}</span>
-              <span className={cn('shrink-0 text-xs font-semibold text-ink-soft')}>{timeAgo(e.at)}</span>
+            <li key={i} className="flex items-start gap-3 text-sm">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-canvas text-base" aria-hidden>{e.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold leading-snug">{e.text}</span>
+                <span className={cn('block text-xs font-semibold text-ink-soft')}>{timeAgo(e.at)}</span>
+              </span>
             </li>
           ))}
         </ul>
@@ -314,5 +316,27 @@ export function GettingStarted({ steps, onDismiss }) {
         ))}
       </ol>
     </Card>
+  )
+}
+
+/** A monthsary / anniversary that is happening now (or very soon): the server decides when its challenges open. */
+export function OccasionBanner({ occasion }) {
+  if (!occasion || Math.abs(occasion.days_away) > 7) return null
+  const name = occasion.kind === 'anniversary' ? `${occasion.n}-year anniversary` : `${occasion.n}-month monthsary`
+  const active = occasion.active
+  const title = occasion.days_away === 0 ? `Happy ${name}! 🎉` : occasion.days_away > 0 ? `Your ${name} is in ${occasion.days_away} day${occasion.days_away === 1 ? '' : 's'}` : `Your ${name} was ${-occasion.days_away} day${occasion.days_away === -1 ? '' : 's'} ago`
+  return (
+    <section aria-label="Special occasion" className="relative overflow-hidden rounded-3xl border border-blush-200 bg-gradient-to-r from-blush-50 via-white to-primary-50 p-4 shadow-soft sm:p-5" data-testid="occasion-banner">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-2xl shadow-soft" aria-hidden>{occasion.kind === 'anniversary' ? '💍' : '💞'}</span>
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 text-lg leading-snug">{title}</h2>
+          <p className="text-sm text-ink-soft">{active ? 'Special challenges are open for both of you right now.' : 'Special challenges unlock 3 days before. Plan something sweet.'}</p>
+        </div>
+        <Link to={active ? '/challenges' : '/calendar'} className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-love-gradient px-5 text-sm font-extrabold text-white shadow-glow hover:brightness-105">
+          <PartyPopper className="h-4 w-4" aria-hidden /> {active ? 'Open special challenges' : 'See the calendar'}
+        </Link>
+      </div>
+    </section>
   )
 }

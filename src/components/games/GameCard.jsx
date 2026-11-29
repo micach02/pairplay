@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Clock, Flame, Heart, Users } from 'lucide-react'
+import { Clock, Flame, Globe2, Heart, Smartphone, Users } from 'lucide-react'
 import GameArt from '@/components/games/GameArt'
 import { Badge } from '@/components/common/Display'
 import Button from '@/components/common/Button'
@@ -53,9 +53,11 @@ export default function GameCard({ game, favorite = false, onToggleFavorite, com
         </h3>
         <p className={cn('mt-1 text-sm text-ink-soft', compact ? 'line-clamp-2' : 'line-clamp-3')}>{game.description}</p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-          <div className="flex items-center gap-3 text-xs font-bold text-ink-soft">
-            <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" aria-hidden />{players}</span>
-            <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden />~{game.duration_minutes} min</span>
+          <div className="flex items-center gap-2.5 whitespace-nowrap text-xs font-bold text-ink-soft">
+            <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" aria-hidden />{compact ? game.max_players : players}</span>
+            <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden />~{game.duration_minutes}m</span>
+            {game.supported_modes?.includes('ldr') && <Globe2 className="h-3.5 w-3.5 text-primary-500" aria-label="Long-distance" role="img" />}
+            {game.supported_modes?.includes('together') && <Smartphone className="h-3.5 w-3.5 text-primary-500" aria-label="Together on one device" role="img" />}
           </div>
           <Button as="span" size="sm" variant={naughty ? 'love' : 'primary'} className="relative z-10 pointer-events-none">
             Play

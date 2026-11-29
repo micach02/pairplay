@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Heart, HeartHandshake, MessageCircleQuestion, Play, Shuffle, UserPlus, Users } from 'lucide-react'
+import { CalendarHeart, Flame, Heart, HeartHandshake, MessageCircleQuestion, Play, Shuffle, UserPlus, Users } from 'lucide-react'
 import { AvatarPair } from '@/components/common/Avatar'
 import Button from '@/components/common/Button'
 import { Badge, Card, CardSkeletons, EmptyState } from '@/components/common/Display'
+import Hero, { HeroChip } from '@/components/common/Hero'
 import GameCard from '@/components/games/GameCard'
 import {
-  ActiveSessions, ActivityFeed, BadgesCard, DailyChallengeCard, DailyQuestionCard, GettingStarted, RecentGames, SectionTitle, StatsCard, StreakCard, UpcomingCard,
+  ActiveSessions, ActivityFeed, BadgesCard, DailyChallengeCard, DailyQuestionCard, GettingStarted, OccasionBanner, RecentGames, SectionTitle, StatsCard, StreakCard, UpcomingCard,
 } from '@/components/dashboard/Widgets'
 import { useAuth, shownName } from '@/contexts/AuthContext'
 import { useCouple, statusLabel } from '@/contexts/CoupleContext'
@@ -18,7 +19,7 @@ import { fetchActiveRooms, fetchCoupleStats, fetchGameHistory, listGames } from 
 import { createRoom } from '@/services/multiplayer/roomService'
 import { fetchChallenges, fetchDailyState, fetchEvents, fetchStreak, refreshMilestones } from '@/services/couples/activityService'
 import { upcomingMilestones } from '@/utils/milestones'
-import { greeting } from '@/utils/dates'
+import { daysTogether, greeting } from '@/utils/dates'
 import { useLocalStorage } from '@/hooks/useMisc'
 import { isBisaya, isNaughty } from '@/data/gameFilters'
 import { friendlyError } from '@/utils/errors'
@@ -101,28 +102,28 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       {/* Greeting + couple status */}
-      <section className="relative overflow-hidden rounded-4xl bg-brand-gradient p-6 text-white shadow-glow sm:p-8" aria-label="Welcome">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10" aria-hidden />
-        <div className="pointer-events-none absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-blush-400/30" aria-hidden />
-        <div className="relative flex flex-wrap items-center justify-between gap-5">
-          <div>
-            <p className="text-sm font-bold text-white/80">{greeting()},</p>
-            <h1 className="text-3xl sm:text-4xl">{displayName} 👋</h1>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Badge tone="white">
-                <span className={`h-2 w-2 rounded-full ${status === 'connected' ? (partnerOnline ? 'bg-success' : 'bg-gray-400') : 'bg-warning'}`} aria-hidden />
-                {statusLabel(status, partnerOnline)}
-              </Badge>
-              {couple?.name && status !== 'not_connected' && <Badge tone="white">💜 {couple.name}</Badge>}
-            </div>
-          </div>
+      <Hero
+        eyebrow={`${greeting()},`}
+        title={`${displayName} 👋`}
+        aria-label="Welcome"
+        aside={
           <AvatarPair
             size="lg"
             a={{ name: displayName, src: profile?.avatar_url, online: true }}
             b={partner ? { name: shownName(partner), src: partner.avatar_url, online: partnerOnline } : null}
           />
-        </div>
-      </section>
+        }
+      >
+        <Badge tone="white">
+          <span className={`h-2 w-2 rounded-full ${status === 'connected' ? (partnerOnline ? 'bg-success' : 'bg-gray-400') : 'bg-warning'}`} aria-hidden />
+          {statusLabel(status, partnerOnline)}
+        </Badge>
+        {couple?.name && status !== 'not_connected' && <Badge tone="white">💜 {couple.name}</Badge>}
+        {isConnected && (streak.data?.current ?? 0) > 0 && <HeroChip icon={Flame}>{streak.data.current}-day streak</HeroChip>}
+        {isConnected && couple?.anniversary && <HeroChip icon={CalendarHeart}>{daysTogether(couple.anniversary).toLocaleString()} days together</HeroChip>}
+      </Hero>
+
+      {isConnected && <OccasionBanner occasion={challenges.data?.occasion} />}
 
       {/* Main actions */}
       <section aria-label="Quick actions" className="grid grid-cols-2 gap-3 lg:grid-cols-4">

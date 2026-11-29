@@ -169,6 +169,8 @@ export async function startBackend() {
           rows = await c.q(`select code, expires_at from pairplay.couple_invitations where couple_id = $1 and status = 'pending' and expires_at > now()`, [eq('couple_id')])
         } else if (table[1] === 'love_notes') {
           rows = await c.q(`select id, sender_id, body, is_favorite, reactions, read_at, created_at from pairplay.love_notes where couple_id = $1 order by created_at desc limit 100`, [eq('couple_id')])
+        } else if (table[1] === 'couple_events') {
+          rows = await c.q(`select id, title, kind, to_char(event_date, 'YYYY-MM-DD') as event_date, repeats_yearly, reminder_days_before, notes from pairplay.couple_events where couple_id = $1 order by event_date`, [eq('couple_id')])
         } else if (table[1] === 'notifications') {
           rows = await c.q(`select id, kind, title, body, link, read_at, created_at from pairplay.notifications order by created_at desc limit 50`)
         } else if (table[1] === 'user_favorites') {

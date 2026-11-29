@@ -41,9 +41,9 @@ export function occurrencesInMonth(events, anniversary, month) {
 
   const occ = occasionInMonth(anniversary, start)
   if (occ?.kind === 'anniversary') {
-    add({ id: 'anniversary', title: 'Our anniversary 💍', kind: 'anniversary', event_date: anniversary, repeats_yearly: true, synthetic: true, n: occ.n }, occ.date)
+    add({ id: 'anniversary', title: 'Our anniversary 💍', kind: 'anniversary', event_date: anniversary, repeats_yearly: true, synthetic: true, n: occ.n, short: 'Anniversary' }, occ.date)
   } else if (occ) {
-    add({ id: 'monthsary', title: `Our ${occ.n}-month monthsary 💞`, kind: 'monthsary', event_date: anniversary, synthetic: true, n: occ.n }, occ.date)
+    add({ id: 'monthsary', title: `Our ${occ.n}-month monthsary 💞`, kind: 'monthsary', event_date: anniversary, synthetic: true, n: occ.n, short: `${occ.n}-month` }, occ.date)
   }
   return out.sort((a, b) => a.date.valueOf() - b.date.valueOf())
 }

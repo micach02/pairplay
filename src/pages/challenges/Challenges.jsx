@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CheckCircle2, Lock, PartyPopper, Plus, Target, Trash2, Trophy } from 'lucide-react'
+import { Check, CheckCircle2, Lock, PartyPopper, Plus, Sparkles, Target, Trash2, Trophy } from 'lucide-react'
 import RequireCouple from '@/components/couple/RequireCouple'
 import Button from '@/components/common/Button'
 import Input, { Select, Textarea } from '@/components/common/Input'
-import { Badge, Card, EmptyState, PageHeader, Skeleton } from '@/components/common/Display'
+import { Badge, Card, EmptyState, ProgressBar, Skeleton } from '@/components/common/Display'
+import Hero, { HeroChip } from '@/components/common/Hero'
 import Modal, { ConfirmDialog } from '@/components/common/Modal'
 import Tabs from '@/components/common/Tabs'
 import { useAuth } from '@/contexts/AuthContext'
@@ -18,6 +19,7 @@ import { completeChallenge, createCustomChallenge, deleteCustomChallenge, fetchC
 import { challengeSchema } from '@/utils/validation'
 import { formatDate } from '@/utils/dates'
 import { friendlyError } from '@/utils/errors'
+import { cn } from '@/utils/cn'
 import { celebrate } from '@/utils/confetti'
 import { playSound } from '@/utils/sound'
 
@@ -65,7 +67,7 @@ function OccasionSection({ d, onComplete }) {
         </div>
       </Card>
       {o.active ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {special.map((c) => <ChallengeCard key={c.id} c={c} featured onComplete={onComplete} />)}
         </div>
       ) : (
@@ -75,20 +77,53 @@ function OccasionSection({ d, onComplete }) {
   )
 }
 
-function ChallengeCard({ c, featured, onComplete, onDelete }) {
+const KIND_ICON = { daily: '🌤️', weekly: '📅', anytime: '✨', monthsary: '💞', anniversary: '💍' }
+const LEVELS = [
+  { at: 0, name: 'Sparks', icon: '✨' },
+  { at: 100, name: 'Flame', icon: '🔥' },
+  { at: 250, name: 'Glow', icon: '🌟' },
+  { at: 500, name: 'Radiant', icon: '💫' },
+  { at: 1000, name: 'Soulmates', icon: '💞' },
+]
+function levelFor(points) {
+  let i = 0
+  while (i < LEVELS.length - 1 && points >= LEVELS[i + 1].at) i++
+  const cur = LEVELS[i]
+  const next = LEVELS[i + 1] ?? null
+  return { cur, next, n: i + 1, into: points - cur.at, span: next ? next.at - cur.at : 1 }
+}
+
+function Pip({ done, label }) {
   return (
-    <Card className={featured ? 'border-primary-200 bg-soft-gradient' : ''}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={KIND_TONE[c.kind] ?? 'gray'}>{featured && (c.kind === 'daily' || c.kind === 'weekly') ? `Today's ${KIND_LABEL[c.kind].toLowerCase()}` : KIND_LABEL[c.kind]}</Badge>
-        <Badge tone="amber">+{c.points} pts</Badge>
-        {c.is_custom && <Badge tone="pink">💜 Yours</Badge>}
+    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold', done ? 'bg-success-soft text-success-deep' : 'bg-canvas text-ink-soft')}>
+      <span className={cn('flex h-4 w-4 items-center justify-center rounded-full', done ? 'bg-success text-white' : 'border border-dashed border-ink-soft/40')} aria-hidden>
+        {done && <Check className="h-3 w-3" />}
+      </span>
+      {label}
+    </span>
+  )
+}
+
+function ChallengeCard({ c, featured, onComplete, onDelete }) {
+  const both = c.my_done && c.partner_done
+  return (
+    <Card className={cn('flex flex-col', featured && 'border-primary-200 bg-soft-gradient', both && 'border-success/40')}>
+      <div className="flex items-start gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-2xl shadow-soft" aria-hidden>{KIND_ICON[c.kind] ?? '🎯'}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge tone={KIND_TONE[c.kind] ?? 'gray'}>{featured && (c.kind === 'daily' || c.kind === 'weekly') ? `Today's ${KIND_LABEL[c.kind].toLowerCase()}` : KIND_LABEL[c.kind]}</Badge>
+            <Badge tone="amber">+{c.points} pts</Badge>
+            {c.is_custom && <Badge tone="pink">💜 Yours</Badge>}
+          </div>
+          <h3 className="mt-1.5 text-lg leading-snug">{c.title}</h3>
+        </div>
       </div>
-      <h3 className="mt-2 text-lg leading-snug">{c.title}</h3>
-      {c.description && <p className="mt-1 text-sm text-ink-soft">{c.description}</p>}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+      {c.description && <p className="mt-2 line-clamp-3 text-sm text-ink-soft">{c.description}</p>}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
         <div className="flex flex-wrap gap-1.5">
-          {c.my_done && <Badge tone="green" icon={CheckCircle2}>You did it</Badge>}
-          {c.partner_done && <Badge tone="green" icon={CheckCircle2}>Partner did it</Badge>}
+          <Pip done={c.my_done} label="You" />
+          <Pip done={c.partner_done} label="Partner" />
         </div>
         <div className="flex gap-2">
           {c.is_custom && onDelete && (
@@ -166,19 +201,31 @@ function ChallengesContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        icon={Target}
-        title="Couple challenges"
-        subtitle="Small missions that bring you closer. Points are just for fun."
-        actions={<Button variant="love" icon={Plus} onClick={() => setCreating(true)}>New challenge</Button>}
-      />
-
-      {d && (
-        <div className="grid grid-cols-2 gap-3">
-          <Card className="text-center"><p className="text-3xl font-extrabold tabular-nums">{d.total_points}</p><p className="text-xs font-bold text-ink-soft">Our points</p></Card>
-          <Card className="text-center"><p className="text-3xl font-extrabold tabular-nums">{d.my_points}</p><p className="text-xs font-bold text-ink-soft">Your points</p></Card>
-        </div>
-      )}
+      {(() => {
+        const total = d?.total_points ?? 0
+        const lv = levelFor(total)
+        return (
+          <Hero
+            title="Couple challenges"
+            subtitle="Small missions that bring you closer. Points are just for fun."
+            actions={<Button variant="white" icon={Plus} onClick={() => setCreating(true)}>New challenge</Button>}
+            aside={
+              <div className="rounded-3xl bg-white/15 p-4 text-center backdrop-blur sm:min-w-44" aria-label={`Level ${lv.n}: ${lv.cur.name}`}>
+                <p className="text-3xl" aria-hidden>{lv.cur.icon}</p>
+                <p className="text-xs font-bold uppercase tracking-widest text-white/80">Level {lv.n}</p>
+                <p className="text-xl font-extrabold">{lv.cur.name}</p>
+              </div>
+            }
+          >
+            <HeroChip icon={Trophy}>{d ? d.total_points : 0} points together</HeroChip>
+            <HeroChip icon={Sparkles}>{d ? d.my_points : 0} yours</HeroChip>
+            <div className="mt-1 w-full min-w-56">
+              <ProgressBar value={lv.next ? lv.into : 1} max={lv.next ? lv.span : 1} label="Progress to the next level" className="bg-white/25" />
+              <p className="mt-1 text-xs font-semibold text-white/85">{lv.next ? `${lv.next.at - total} points to ${lv.next.name} ${lv.next.icon}` : 'Top level reached. You two are soulmates 💞'}</p>
+            </div>
+          </Hero>
+        )
+      })()}
 
       <Tabs
         value={tab}
@@ -218,10 +265,12 @@ function ChallengesContent() {
           <EmptyState emoji="✍️" title="No custom challenges yet" description="Make up your own: a recipe to cook, a place to visit, a joke to tell." action={<Button icon={Plus} onClick={() => setCreating(true)}>Create one</Button>} />
         )
       ) : d.history.length ? (
-        <ul className="space-y-2">
+        <ol className="relative space-y-3 border-l-2 border-primary-100 pl-6">
           {d.history.map((h) => (
-            <li key={h.id} className="flex items-start gap-3 rounded-2xl bg-white p-3 shadow-soft">
-              <span className="text-2xl" aria-hidden>{h.mine ? '🙋' : '💞'}</span>
+            <li key={h.id} className="relative flex items-start gap-3 rounded-2xl bg-white p-3 shadow-soft">
+              <span className={cn('absolute -left-[2.1rem] top-4 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-xs shadow-soft', h.mine ? 'bg-primary-500' : 'bg-blush-400')} aria-hidden>
+                {h.mine ? '🙋' : '💞'}
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-extrabold">{h.title}</p>
                 <p className="text-xs font-semibold text-ink-soft">{h.mine ? 'You' : 'Your partner'} · {formatDate(h.completed_on)}</p>
@@ -230,7 +279,7 @@ function ChallengesContent() {
               <Badge tone="amber">+{h.points}</Badge>
             </li>
           ))}
-        </ul>
+        </ol>
       ) : (
         <EmptyState emoji="🏆" title="No history yet" description="Completed challenges will be listed here." />
       )}

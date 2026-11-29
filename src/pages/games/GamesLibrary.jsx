@@ -9,7 +9,8 @@ import { useAsync } from '@/hooks/useAsync'
 import { useDebounce, useDocumentTitle } from '@/hooks/useMisc'
 import { useFavorites } from '@/hooks/useFavorites'
 import { usePrefs } from '@/contexts/PrefsContext'
-import { listCategories, listGames } from '@/services/games/gameService'
+import { fetchActiveRooms, listCategories, listGames } from '@/services/games/gameService'
+import { ActiveSessions } from '@/components/dashboard/Widgets'
 import { FILTERS, SORTS, isBisaya, isNaughty, matchesCategory, matchesFilter, matchesSearch, sortGames } from '@/data/gameFilters'
 import { friendlyError } from '@/utils/errors'
 import { cn } from '@/utils/cn'
@@ -47,6 +48,7 @@ export default function GamesLibrary() {
 
   const games = useAsync(listGames, [])
   const cats = useAsync(listCategories, [])
+  const rooms = useAsync(fetchActiveRooms, [])
   const favorites = useFavorites()
 
   const setParam = (key, value, def) =>
@@ -113,7 +115,7 @@ export default function GamesLibrary() {
 
       {/* Filters */}
       <div className="space-y-3">
-        <div role="group" aria-label="Filters" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <div role="group" aria-label="Filters" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_94%,transparent)] sm:mx-0 sm:px-0">
           {FILTERS.map((f) => (
             <button
               key={f.value}
@@ -128,7 +130,7 @@ export default function GamesLibrary() {
             </button>
           ))}
         </div>
-        <nav aria-label="Categories" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+        <nav aria-label="Categories" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_94%,transparent)] sm:mx-0 sm:px-0">
           {[{ slug: 'all', name: 'All categories', icon: '🎲' }, ...(cats.data || []).filter((c) => show18 || c.slug !== 'init-18')].map((c) => (
             <button
               key={c.slug}
@@ -154,6 +156,7 @@ export default function GamesLibrary() {
         <>
           {!filtering && (
             <div className="space-y-8">
+              <ActiveSessions rooms={rooms.data} />
               <Rail title="Bisaya & Pinoy 🌴" subtitle="Fiesta, videoke, lechon, big families and island trips." games={rails.bisaya} favorites={favorites} />
               <Rail title="Quick rounds" subtitle="Ten minutes or less." games={rails.quick} favorites={favorites} />
               <Rail title="Deep & meaningful" subtitle="Slow down and really connect." games={rails.deep} favorites={favorites} />

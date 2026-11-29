@@ -33,7 +33,7 @@ describe('calendar', () => {
     it('appears on the anniversary day every month and is labelled by months', () => {
       const res = occurrencesInMonth([], '2025-01-14', dayjs('2025-04-02'))
       expect(res).toHaveLength(1)
-      expect(res[0]).toMatchObject({ kind: 'monthsary', title: 'Our 3-month monthsary 💞', n: 3, synthetic: true })
+      expect(res[0]).toMatchObject({ kind: 'monthsary', title: 'Our 3-month monthsary 💞', n: 3, synthetic: true, short: '3-month' })
       expect(res[0].date.format('YYYY-MM-DD')).toBe('2025-04-14')
     })
     it('the 12th month is the anniversary, not a monthsary', () => {
