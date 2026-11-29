@@ -5,6 +5,8 @@ const VARIANTS = {
   primary: 'bg-primary-600 text-white shadow-soft hover:bg-primary-700 active:bg-primary-800 disabled:hover:bg-primary-600',
   love: 'bg-love-gradient text-white shadow-glow hover:brightness-105 active:brightness-95',
   secondary: 'bg-white text-primary-700 border border-primary-200 hover:bg-primary-50 hover:border-primary-300',
+  // For buttons sitting on a purple/pink gradient: solid white that stays readable on hover and press.
+  white: 'bg-white text-primary-700 shadow-card hover:bg-primary-50 active:bg-primary-100',
   soft: 'bg-primary-50 text-primary-700 hover:bg-primary-100',
   ghost: 'text-ink hover:bg-primary-50',
   danger: 'bg-danger text-white hover:bg-danger-deep',

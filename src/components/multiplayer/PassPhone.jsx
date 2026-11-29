@@ -21,7 +21,7 @@ export default function PassPhone({ player, onContinue, hint }) {
       </div>
       <h2 className="text-3xl">{player.display_name}</h2>
       {hint && <p className="mt-2 text-sm text-white/85">{hint}</p>}
-      <Button size="lg" className="mt-7 bg-white !text-primary-700 shadow-card hover:bg-primary-50" onClick={onContinue} data-autofocus>
+      <Button size="lg" variant="white" className="mt-7" onClick={onContinue} data-autofocus>
         I'm {player.display_name}, show me
       </Button>
       <p className="mt-4 text-xs text-white/70">Everyone else, look away 🙈</p>

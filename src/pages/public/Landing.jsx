@@ -201,7 +201,7 @@ export default function Landing() {
         <div className="mx-auto max-w-4xl rounded-4xl bg-love-gradient px-6 py-14 text-center text-white shadow-glow">
           <h2 className="text-3xl sm:text-4xl">Ready for your first game night?</h2>
           <p className="mx-auto mt-3 max-w-md text-white/90">Create your couple space, send one link, and start playing in under two minutes.</p>
-          <Button as={Link} to={signedIn ? '/dashboard' : '/register'} size="lg" className="mt-8 bg-white !text-primary-700 shadow-card hover:bg-primary-50">
+          <Button as={Link} to={signedIn ? '/dashboard' : '/register'} size="lg" variant="white" className="mt-8">
             {signedIn ? 'Open PairPlay' : 'Create your free account'}
           </Button>
         </div>

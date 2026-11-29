@@ -105,7 +105,7 @@ export default function GamesLibrary() {
               className="min-h-12 w-full rounded-2xl border-0 bg-white pl-12 pr-4 text-ink placeholder:text-ink-soft/70 focus:outline-none focus:ring-4 focus:ring-white/40"
             />
           </label>
-          <Button variant="secondary" icon={Shuffle} onClick={surprise} className="!border-0 !text-primary-700 shadow-soft">
+          <Button variant="white" icon={Shuffle} onClick={surprise}>
             Surprise me
           </Button>
         </div>
