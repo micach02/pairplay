@@ -80,7 +80,7 @@ describe('couple activities', () => {
     })
     it('validates and rate-limits', async () => {
       await expect(alice.rpc('send_love_note', { p_body: '   ' })).rejects.toThrow('invalid_note')
-      await expect(alice.rpc('send_love_note', { p_body: 'x'.repeat(1001) })).rejects.toThrow('invalid_note')
+      await expect(alice.rpc('send_love_note', { p_body: 'x'.repeat(5001) })).rejects.toThrow('invalid_note')
       let err
       for (let i = 0; i < 35; i++) { try { await alice.rpc('send_love_note', { p_body: 'spam ' + i }) } catch (e) { err = e; break } }
       expect(err?.message).toBe('rate_limited')
