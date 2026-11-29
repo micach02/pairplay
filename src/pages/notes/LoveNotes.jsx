@@ -15,6 +15,8 @@ import { dayjs, formatTime } from '@/utils/dates'
 import { friendlyError } from '@/utils/errors'
 import { cn } from '@/utils/cn'
 
+const NOTE_MAX = 5000                           // matches the database limit (migration 11)
+
 function dayLabel(d) {
   const x = dayjs(d)
   if (x.isSame(dayjs(), 'day')) return 'Today'
@@ -34,6 +36,7 @@ function NotesContent() {
   const [picker, setPicker] = useState(null)
   const [toDelete, setToDelete] = useState(null)
   const bottom = useRef(null)
+  const box = useRef(null)
 
   const load = useCallback(async () => {
     try {
@@ -45,6 +48,13 @@ function NotesContent() {
       setNotes((n) => n ?? [])
     }
   }, [couple.id, user.id, toast])
+
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 256)}px`
+  }, [text])
 
   useEffect(() => {
     load()
@@ -182,8 +192,9 @@ function NotesContent() {
         <label className="sr-only" htmlFor="note-text">Write a love note</label>
         <textarea
           id="note-text"
+          ref={box}
           rows={1}
-          maxLength={1000}
+          maxLength={NOTE_MAX}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -192,13 +203,18 @@ function NotesContent() {
               send()
             }
           }}
-          placeholder="Write something sweet…"
-          className="max-h-32 min-h-12 flex-1 resize-none rounded-3xl border border-primary-100 bg-white px-4 py-3 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100"
+          placeholder="Write something sweet, or a whole letter. Shift+Enter adds a new line."
+          className="max-h-64 min-h-12 flex-1 resize-none rounded-3xl border border-primary-100 bg-white px-4 py-3 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100"
         />
         <Button type="submit" variant="love" className="!h-12 !w-12 !rounded-full !p-0" loading={sending} disabled={!text.trim()} aria-label="Send note">
           {!sending && <Send className="h-5 w-5" aria-hidden />}
         </Button>
       </form>
+      {text.length > 1000 && (
+        <p className={`mt-1 text-right text-xs font-semibold ${text.length >= NOTE_MAX ? 'text-danger-deep' : 'text-ink-soft'}`} aria-live="polite">
+          {text.length.toLocaleString()}/{NOTE_MAX.toLocaleString()}
+        </p>
+      )}
 
       <ConfirmDialog
         open={Boolean(toDelete)}

@@ -21,6 +21,7 @@ import { friendlyError } from '@/utils/errors'
 import { celebrate } from '@/utils/confetti'
 import { playSound } from '@/utils/sound'
 
+const CHALLENGE_NOTE_MAX = 2000                 // matches the database limit (migration 11)
 const KIND_LABEL = { daily: 'Daily', weekly: 'Weekly', anytime: 'Anytime', monthsary: 'Monthsary', anniversary: 'Anniversary' }
 const KIND_TONE = { daily: 'pink', weekly: 'purple', monthsary: 'pink', anniversary: 'amber' }
 const occasionName = (o) => (o.kind === 'anniversary' ? `${o.n}-year anniversary` : `${o.n}-month monthsary`)
@@ -219,11 +220,12 @@ function ChallengesContent() {
       ) : d.history.length ? (
         <ul className="space-y-2">
           {d.history.map((h) => (
-            <li key={h.id} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-soft">
+            <li key={h.id} className="flex items-start gap-3 rounded-2xl bg-white p-3 shadow-soft">
               <span className="text-2xl" aria-hidden>{h.mine ? '🙋' : '💞'}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-extrabold">{h.title}</p>
-                <p className="text-xs font-semibold text-ink-soft">{h.mine ? 'You' : 'Your partner'} · {formatDate(h.completed_on)}{h.note ? ` · “${h.note}”` : ''}</p>
+                <p className="text-xs font-semibold text-ink-soft">{h.mine ? 'You' : 'Your partner'} · {formatDate(h.completed_on)}</p>
+                {h.note && <p className="mt-1.5 whitespace-pre-wrap break-words rounded-xl bg-canvas p-2.5 text-sm font-medium leading-relaxed text-ink">{h.note}</p>}
               </div>
               <Badge tone="amber">+{h.points}</Badge>
             </li>
@@ -245,7 +247,7 @@ function ChallengesContent() {
           </>
         }
       >
-        <Textarea label="Add a note (optional)" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="How did it go?" />
+        <Textarea label="Add a note or a message (optional)" rows={7} maxLength={CHALLENGE_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="How did it go? You can write a whole letter here." hint="Your partner sees this with the challenge in your history." />
       </Modal>
 
       <Modal open={creating} onClose={() => setCreating(false)} title="Create a challenge" description="Only you two will see it.">

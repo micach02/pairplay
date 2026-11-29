@@ -28,7 +28,7 @@ const MESSAGES = {
   room_not_active: 'This game is no longer active.',
   invalid_answer: 'Please write an answer (up to 500 characters).',
   invalid_option: "That option isn't part of this question.",
-  invalid_note: 'Notes need 1–1000 characters.',
+  invalid_note: 'Notes need 1–5,000 characters.',
   mode_not_supported: "This game doesn't support that mode.",
   already_revealed: "Answers are already revealed, so they can't be changed.",
   no_daily_question: "There's no daily question yet.",

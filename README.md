@@ -43,6 +43,7 @@ npm run dev               # http://localhost:5173
    - **Already installed migrations 1-7?** Just run **`20240101000008_bisaya_pinoy_pack.sql`**. It is additive and idempotent (safe to run twice): it adds an optional `hint` (tip) column, two categories, 11 games (~250 questions), 13 challenges and 18 daily questions, and updates `get_room_state` to return tips. If you ran an earlier draft of this migration (the one written in the Bisaya *language*), re-running this version automatically **retires** those games, challenges and daily questions (deactivates them, keeping any past results).
    - **Already installed migrations 1-8?** Run **`20240101000009_partner_gating_and_occasions.sql`** (additive and idempotent). It locks the shared space until the partner accepts (`is_couple_member` now means an *active* couple; a pending couple is only visible to its creator through the new `is_couple_participant`), adds the `monthsary` and `anniversary` challenge kinds with 12 seeded challenges, and extends reminders.
    - **Already installed migrations 1-9?** Run **`20240101000010_intimacy_games.sql`** (additive and idempotent): it adds the `Intimacy` category and the five adults-only games (132 prompts). Nothing is shown to anyone until they switch on *Show adults-only games* in the Games library or Settings.
+   - **Already installed migrations 1-10?** Run **`20240101000011_longer_messages.sql`** (idempotent): love notes can now be up to **5,000** characters (was 1,000) and the message you attach when completing a challenge up to **2,000** (was 500), so a monthsary or anniversary letter fits.
    > Files with the same timestamp prefix as your existing migrations can conflict in the CLI migration history. If you already use `supabase db push`, rename these files with timestamps newer than your latest migration.
 3. **Expose the schema** *(required)*: Dashboard → **Project Settings → API → Exposed schemas** → add **`pairplay`** (keep `public`). Without this the API returns "schema must be one of…". With the CLI, add it to `[api] schemas` in `supabase/config.toml`.
 4. **Auth → Providers**: Email is on by default. Enabling **Confirm email** is recommended (the app has a verify-email screen and resend).
@@ -120,7 +121,7 @@ Add the production URL to Supabase *Redirect URLs* (step 5 of the Supabase setup
 ```bash
 npm test            # 103 tests: database (RLS + engine, real Postgres via PGlite) + unit
 npm run test:db     # only the database tests
-npm run test:e2e    # 29 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
+npm run test:e2e    # 31 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
 ```
 
 - **Database tests** (`tests/db`) run the *real migrations and seed* on PGlite (Postgres compiled to WASM) with the real `authenticated`/`anon` roles and RLS: pairing, invitation expiry/rate-limits, cross-couple isolation, privilege escalation attempts, every game engine end-to-end, hidden answers, duplicates, timeouts, Together mode, streaks, milestones, reminders, storage policies, the partner-accepted lock, and monthsary/anniversary challenge seasons.
@@ -164,7 +165,7 @@ src/
   utils/      validation (Zod) · scoring · codes · dates · sound (Web Audio) · confetti …
   routes/ data/ styles/ assets/
 supabase/
-  migrations/ (10 files)   seed.sql   functions/delete-account
+  migrations/ (11 files)   seed.sql   functions/delete-account
 tests/{db,unit,e2e}
 ```
 

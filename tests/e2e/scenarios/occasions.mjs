@@ -133,4 +133,48 @@ export default async function occasionScenarios({ backend, PORT, openDevice, wai
     if (!joined.ok) throw new Error('Kai could not join another invitation after cancelling: ' + JSON.stringify(joined))
     await K.ctx.close()
   })
+
+  await scenario('Long messages: a 3,000-character love note and a long challenge message arrive in full', async () => {
+    const letter = ('I love you more every day. ').repeat(110).slice(0, 2960) + ' END-OF-LETTER'
+    const setValue = (page, selector, value) => page.evaluate((sel, v) => {
+      const el = document.querySelector(sel)
+      if (!el) throw new Error('no element for ' + sel)
+      if (el.tagName !== 'TEXTAREA') throw new Error(sel + ' is a ' + el.tagName)
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v)        // React-friendly set
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }, selector, value)
+
+    const P = await openDevice(pia, { name: 'Pia' })
+    await P.page.goto(`${base}/notes`)
+    await wait(P.page, 'Love notes')
+    await P.page.waitForSelector('#note-text', { timeout: 15000 })
+    await setValue(P.page, '#note-text', letter)
+    await wait(P.page, '/5,000')                                                         // the counter appears for long messages
+    const grew = await P.page.evaluate(() => document.querySelector('#note-text').getBoundingClientRect().height)
+    if (grew < 100) throw new Error('the message box did not grow for a long letter (height ' + grew + ')')
+    await shot(P, '61-long-note-composer')
+    await P.page.evaluate(() => document.querySelector('button[aria-label="Send note"]').click())
+    await wait(P.page, 'END-OF-LETTER')
+
+    const R = await openDevice(rio, { name: 'Rio' })
+    await R.page.goto(`${base}/notes`)
+    await wait(R.page, 'END-OF-LETTER')                                                   // the partner sees the whole thing
+    await shot(R, '62-long-note-received')
+
+    // a long message when completing a challenge
+    await P.page.goto(`${base}/challenges`)
+    await wait(P.page, 'Couple challenges')
+    await click(P.page, 'Mark complete')
+    await wait(P.page, 'Mark as complete')
+    await P.page.waitForSelector('[role=dialog] textarea', { timeout: 15000 })
+    await setValue(P.page, '[role=dialog] textarea', letter.slice(0, 1800) + ' CHALLENGE-LETTER-END')
+    await click(P.page, 'Complete ✨')
+    await wait(P.page, 'Completed ✓')
+    await new Promise((r) => setTimeout(r, 2500))                                          // let the confetti finish
+    await P.page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'History').click())
+    await shot(P, '63-challenge-long-note')
+    await wait(P.page, 'CHALLENGE-LETTER-END')                                            // the full message shows in history
+    await shot(P, '63-challenge-long-note')
+    await P.ctx.close(); await R.ctx.close()
+  })
 }
