@@ -72,6 +72,8 @@ export function sortGames(games, sort) {
   }
 }
 
-/** Adults-only games (flirty, never explicit). */
+/** Adults-only games: flirty "Init" games, plus the Intimacy tier that is openly about sex and desire. */
 export const isNaughty = (game) => (game.tags || []).includes('naughty')
+/** The Intimacy tier: talks openly about sex. Always also `naughty`, so it inherits every 18+ protection. */
+export const isExplicit = (game) => (game.tags || []).includes('explicit')
 export const isBisaya = (game) => (game.tags || []).includes('bisaya')

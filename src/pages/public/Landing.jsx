@@ -170,8 +170,8 @@ export default function Landing() {
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-rose-600 text-3xl shadow-glow" aria-hidden>🔥</span>
             <div className="flex-1">
-              <h2 className="text-2xl">Init: for adult couples (18+)</h2>
-              <p className="mt-1 text-ink-soft">Flirty, playful and never explicit. Naughty truth or dare, spicy would-you-rathers and more, hidden until you opt in, and every single question can be skipped. Consent first, always.</p>
+              <h2 className="text-2xl">Init &amp; Intimacy: for adult couples (18+)</h2>
+              <p className="mt-1 text-ink-soft">Flirty games, plus an Intimacy tier that is openly about desire and sex: a yes/maybe/no desire menu, truth or dare, honest conversations. Hidden until you opt in, for adults only, and every single question can be skipped. Consent first, always.</p>
             </div>
           </div>
         </div>

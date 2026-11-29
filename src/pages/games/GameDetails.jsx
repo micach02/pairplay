@@ -14,7 +14,7 @@ import { shownName } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { getGame, listQuestionCategories } from '@/services/games/gameService'
 import { createRoom } from '@/services/multiplayer/roomService'
-import { isBisaya, isNaughty } from '@/data/gameFilters'
+import { isBisaya, isExplicit, isNaughty } from '@/data/gameFilters'
 import { friendlyError } from '@/utils/errors'
 import { cn } from '@/utils/cn'
 
@@ -115,6 +115,7 @@ export default function GameDetails() {
 
   const isChallenges = g.engine === 'challenges'
   const naughty = isNaughty(g)
+  const explicit = isExplicit(g)
   const instructions = g.instructions.split('\n').filter(Boolean)
   const rounds = presets.find((p) => p.key === length)?.rounds ?? g.default_rounds
   const timed = !NO_TIMER_ENGINES.includes(g.engine)
@@ -161,7 +162,7 @@ export default function GameDetails() {
         </div>
         <div className="p-5 sm:p-8">
           <div className="flex flex-wrap items-center gap-2">
-            {naughty && <Badge tone="red" icon={Flame} className="bg-rose-600 text-white">18+ adults only</Badge>}
+            {naughty && <Badge tone="red" icon={Flame} className="bg-rose-600 text-white">{explicit ? '18+ explicit' : '18+ adults only'}</Badge>}
             {isBisaya(g) && <Badge tone="amber">🌴 Bisaya & Pinoy</Badge>}
             {g.category && <Badge>{g.category.icon} {g.category.name}</Badge>}
             <Badge tone={g.difficulty === 'easy' ? 'green' : g.difficulty === 'medium' ? 'amber' : 'pink'}>{g.difficulty}</Badge>
@@ -259,7 +260,7 @@ export default function GameDetails() {
                         <Select label="Topic" value={category} onChange={(e) => setCategory(e.target.value)} options={[{ value: 'all', label: 'Everything' }, ...cats.data.map((c) => ({ value: c, label: titleCase(c) }))]} />
                       )}
                       {g.engine === 'truth_dare' && (
-                        <Select label="Spice level" value={difficulty} onChange={(e) => setDifficulty(e.target.value)} options={[{ value: 'all', label: 'Mixed' }, { value: 'easy', label: 'Easy & sweet' }, { value: 'medium', label: 'A little bolder' }, { value: 'spicy', label: 'Flirty' }]} />
+                        <Select label="Spice level" value={difficulty} onChange={(e) => setDifficulty(e.target.value)} options={[{ value: 'all', label: 'Mixed' }, { value: 'easy', label: 'Easy & sweet' }, { value: 'medium', label: 'A little bolder' }, { value: 'spicy', label: 'Spicy' }]} />
                       )}
                     </div>
                   </details>
@@ -269,7 +270,15 @@ export default function GameDetails() {
                   <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm">
                     <input type="checkbox" checked={adultOk} onChange={(e) => setAdultOk(e.target.checked)} className="mt-0.5 h-5 w-5 rounded border-rose-300 text-rose-600 focus:ring-rose-300" />
                     <span>
-                      <strong>We are both 18+ and comfortable playing this.</strong> It's flirty and playful, never explicit, and either of us can skip anything at any time.
+                      {explicit ? (
+                        <>
+                          <strong>We are both adults (18+) and we both want to play this.</strong> It talks openly about sex and desire. Either of us can skip a question or stop the game at any time, without explaining, and what we share stays between us.
+                        </>
+                      ) : (
+                        <>
+                          <strong>We are both 18+ and comfortable playing this.</strong> It's flirty and playful, and either of us can skip anything at any time.
+                        </>
+                      )}
                     </span>
                   </label>
                 )}

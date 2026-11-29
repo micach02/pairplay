@@ -9,8 +9,8 @@ describe('migrations + seed', () => {
 
   it('applies every migration and the seed', async () => {
     const r = await db.query(`select (select count(*) from pairplay.games) g, (select count(*) from pairplay.game_categories) c`)
-    expect(Number(r.rows[0].g)).toBe(21)
-    expect(Number(r.rows[0].c)).toBe(16)
+    expect(Number(r.rows[0].g)).toBe(26)
+    expect(Number(r.rows[0].c)).toBe(17)
   })
 
   it('meets the minimum seed content requirements', async () => {

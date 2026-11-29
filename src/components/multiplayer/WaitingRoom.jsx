@@ -92,7 +92,9 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
 
       {(game.tags || []).includes('naughty') && (
         <p role="note" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
-          🔥 Adults-only game (18+). Flirty and playful, never explicit. Either of you can skip anything, any time.
+          {(game.tags || []).includes('explicit')
+            ? '🌶️ Adults-only game (18+). It talks openly about sex and desire. Only continue if you both want to; either of you can skip anything or stop, any time.'
+            : '🔥 Adults-only game (18+). Flirty and playful. Either of you can skip anything, any time.'}
         </p>
       )}
 

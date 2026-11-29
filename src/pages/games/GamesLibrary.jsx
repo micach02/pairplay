@@ -157,7 +157,7 @@ export default function GamesLibrary() {
               <Rail title="Bisaya & Pinoy 🌴" subtitle="Fiesta, videoke, lechon, big families and island trips." games={rails.bisaya} favorites={favorites} />
               <Rail title="Quick rounds" subtitle="Ten minutes or less." games={rails.quick} favorites={favorites} />
               <Rail title="Deep & meaningful" subtitle="Slow down and really connect." games={rails.deep} favorites={favorites} />
-              {show18 && <Rail title="Init 🔥 Adults only (18+)" subtitle="Flirty and playful, never explicit. Skip anything, any time." games={rails.adults} favorites={favorites} />}
+              {show18 && <Rail title="Init 🔥 Adults only (18+)" subtitle="Flirty games, plus an Intimacy tier that is openly about desire. Consent first, skip anything." games={rails.adults} favorites={favorites} />}
             </div>
           )}
 
@@ -205,7 +205,7 @@ export default function GamesLibrary() {
                 <div className="min-w-0 flex-1">
                   <Toggle
                     label={`Show adults-only games (18+) · ${adultCount} games`}
-                    description="Flirty and playful, never explicit. For couples who are both 18+ and comfortable. Every question can be skipped. Hidden by default; remembered on this device."
+                    description="Flirty games, plus an Intimacy tier that talks openly about sex and desire. Only for couples who are both 18+ and both want it. Every question can be skipped. Hidden by default; remembered on this device."
                     checked={show18}
                     onChange={setShow18}
                   />

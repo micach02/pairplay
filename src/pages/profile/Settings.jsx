@@ -86,7 +86,7 @@ export default function Settings() {
         <div className="mt-3 space-y-1">
           <div className="divide-y divide-primary-100">
             <Toggle label="Show tips" description="Short notes under a question that explain local terms (like kamayan or pasalubong)." checked={showHints} onChange={setShowHints} />
-            <Toggle label="Show adults-only games (18+)" description="Flirty, never explicit, and always skippable. Show them in the Games library only if you are both 18+ and comfortable." checked={show18} onChange={setShow18} />
+            <Toggle label="Show adults-only games (18+)" description="Flirty and intimacy games, some openly about sex. Always skippable. Show them in the Games library only if you are both 18+ and both want them." checked={show18} onChange={setShow18} />
           </div>
         </div>
       </Card>

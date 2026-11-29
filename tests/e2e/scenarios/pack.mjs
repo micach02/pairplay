@@ -90,4 +90,44 @@ export default async function packScenarios({ backend, PORT, openDevice, wait, c
     if (adult.rows[0].n !== 0) throw new Error('quick game picked an adults-only game')
     await Z.ctx.close()
   })
+
+  await scenario('Intimacy games: hidden until opt-in, explicit consent wording, locked start, and a warning in the room', async () => {
+    const Z = await openDevice(zoe, { name: 'Lito-intimacy' })
+    await Z.page.goto(`${base}/games`)
+    await wait(Z.page, 'Fiesta, videoke, lechon')
+    if (await Z.page.evaluate(() => /Desire Menu|After Dark/.test(document.body.innerText))) throw new Error('intimacy games visible before opting in')
+    await Z.page.evaluate(() => document.querySelector('button[role=switch]').click())
+    await wait(Z.page, 'Desire Menu')
+    await wait(Z.page, 'After Dark')
+    await shot(Z, '56-library-intimacy')
+
+    await Z.page.goto(`${base}/games/intimacy-desire-menu`)
+    await wait(Z.page, '18+ explicit')
+    await wait(Z.page, 'talks openly about sex and desire')
+    await wait(Z.page, 'We are both adults (18+)')
+    const startDisabled = () => Z.page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /Create room|Start game/.test(b.innerText))?.disabled)
+    if (!(await startDisabled())) throw new Error('start must stay disabled until the explicit-content consent box is ticked')
+    await Z.page.evaluate(() => document.querySelector('input[type=checkbox]').click())
+    await Z.page.waitForFunction(() => ![...document.querySelectorAll('button')].find((b) => /Create room|Start game/.test(b.innerText))?.disabled, { timeout: 8000 })
+    await shot(Z, '57-intimacy-details')
+
+    // the room itself warns again, and the desire menu offers three answers
+    const { code } = await zoe.c.rpc('create_room', { p_game_id: await gameId(backend.db, 'intimacy-desire-menu'), p_mode: 'together', p_guest_name: 'Mina', p_settings: { rounds: 3 } })
+    await Z.page.goto(`${base}/room/${code}`)
+    await wait(Z.page, 'talks openly about sex and desire')
+    await wait(Z.page, 'skip anything or stop')
+    await shot(Z, '58-intimacy-room-warning')
+    await Z.ctx.close()
+  })
+
+  await scenario('Intimacy games never show up as a "Quick game" or featured pick', async () => {
+    const featured = await backend.db.query(`select count(*)::int n from pairplay.games where 'explicit' = any(tags) and is_featured`)
+    if (featured.rows[0].n !== 0) throw new Error('an explicit game is featured')
+    await backend.db.query(`update pairplay.game_rooms set status = 'abandoned' where game_id in (select id from pairplay.games where 'explicit' = any(tags))`)   // the room from the previous scenario would legitimately list under Active sessions
+    const Z = await openDevice(zoe, { name: 'Lito-quick' })
+    await Z.page.goto(`${base}/dashboard`)
+    await wait(Z.page, 'Quick game')
+    if (await Z.page.evaluate(() => /Desire Menu|After Dark|Tonight's Mood|Know My Desires/.test(document.body.innerText))) throw new Error('intimacy game surfaced on the dashboard')
+    await Z.ctx.close()
+  })
 }

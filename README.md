@@ -4,8 +4,9 @@ A private web playground for couples — long-distance or on the same couch. Ans
 
 - **Long-distance mode** — two accounts, two devices, one live room. Synchronized questions, hidden answers until reveal, turns, timers, reactions, presence, reconnection.
 - **Together mode** — pass-the-phone on one device, no second account needed.
-- **21 games** — the 10 classics (Who Knows Who Better?, Would You Rather?, Truth or Dare, Couple Trivia, Memory Lane, This or That, Deep Talk, Couple Challenges, Guess My Answer, Love Language Quiz) **plus 11 new ones**:
+- **26 games** — the 10 classics (Who Knows Who Better?, Would You Rather?, Truth or Dare, Couple Trivia, Memory Lane, This or That, Deep Talk, Couple Challenges, Guess My Answer, Love Language Quiz) **plus 16 new ones**:
   - **Bisaya & Pinoy 🌴** — Visayan *behavior and culture*, written in plain English: *Would You Rather: Bisaya Edition*, *This or That: Pinoy Edition*, *Pinoy & Visayas Trivia*, *Fiesta Truth or Dare*, *Pamilya & Pangarap* (deep talk), *Our Story, Bisaya Style* and *How Well Do You Know Me? Bisaya Edition*. Think fiesta, videoke, lechon, big families, pasalubong, harana and Cebu/Bohol/Siargao trips. Short **tips** under some questions explain local terms (kamayan, pasalubong…); hide them in Settings.
+  - **Intimacy 🌶️ (18+, explicit tier)** — five adults-only games that talk openly about desire and sex, always consent-first and never pornographic: *Desire Menu* (a private yes / maybe / no traffic-light menu of ideas, matches score, differences are a conversation), *Tonight's Mood* (this-or-that bedroom preferences), *After Dark Truth or Dare*, *Know My Desires* (guess what turns your partner on) and *After Dark Talk* (honest conversations about wants, needs, boundaries and closeness, including long-distance). They carry the `explicit` tag on top of `naughty`, so every protection below applies, with stronger wording: a consent checkbox ("we are both adults and we both want to play this") before the start button unlocks, a warning for whoever joins the room, "skip or stop any time" on every screen, and no featuring anywhere. Safe words, aftercare and "a no is a full answer" are built into the content.
   - **Init 🔥 (18+)** — *Would You Rather*, *Truth or Dare*, *Guess Me* and *This or That* in a flirty/playful style ("init" means hot in Bisaya), **never explicit**. Hidden until a couple opts in on that device, started only after an "we are both 18+ and comfortable" confirmation, announced to a partner who joins by link, excluded from "Quick game", and every question can be skipped.
 - **Couple space** — daily question, love notes, memories (private photos), calendar & reminders, streak (a missed day never punishes), badges, friendly scoreboard. **It only opens once your partner has accepted the invitation**: until then everything in it is locked, enforced by the database (RLS and the RPCs), not just by hidden buttons. You can still play Together mode meanwhile.
 - **Monthsaries & anniversaries 💞** — set the date you got together and every **monthsary** appears in the calendar (with reminders from 3 days before). Every 12th month is the anniversary. Special **monthsary** and **anniversary challenges** unlock within 3 days either side of the date (checked by the server) and can be completed once per occasion by each partner.
@@ -38,9 +39,10 @@ npm run dev               # http://localhost:5173
 > - **Realtime publication** — PairPlay's tables are added to `supabase_realtime`; yours are not touched.
 
 1. **Create a project** (or use your existing one) at supabase.com. If it holds production data, take a backup / try it on a branch first.
-2. **Run the SQL** in order (SQL Editor, or `supabase db push`): `supabase/migrations/20240101000001_core.sql` → … → `…000009_partner_gating_and_occasions.sql`, then `supabase/seed.sql`.
+2. **Run the SQL** in order (SQL Editor, or `supabase db push`): `supabase/migrations/20240101000001_core.sql` → … → `…000010_intimacy_games.sql`, then `supabase/seed.sql`.
    - **Already installed migrations 1-7?** Just run **`20240101000008_bisaya_pinoy_pack.sql`**. It is additive and idempotent (safe to run twice): it adds an optional `hint` (tip) column, two categories, 11 games (~250 questions), 13 challenges and 18 daily questions, and updates `get_room_state` to return tips. If you ran an earlier draft of this migration (the one written in the Bisaya *language*), re-running this version automatically **retires** those games, challenges and daily questions (deactivates them, keeping any past results).
    - **Already installed migrations 1-8?** Run **`20240101000009_partner_gating_and_occasions.sql`** (additive and idempotent). It locks the shared space until the partner accepts (`is_couple_member` now means an *active* couple; a pending couple is only visible to its creator through the new `is_couple_participant`), adds the `monthsary` and `anniversary` challenge kinds with 12 seeded challenges, and extends reminders.
+   - **Already installed migrations 1-9?** Run **`20240101000010_intimacy_games.sql`** (additive and idempotent): it adds the `Intimacy` category and the five adults-only games (132 prompts). Nothing is shown to anyone until they switch on *Show adults-only games* in the Games library or Settings.
    > Files with the same timestamp prefix as your existing migrations can conflict in the CLI migration history. If you already use `supabase db push`, rename these files with timestamps newer than your latest migration.
 3. **Expose the schema** *(required)*: Dashboard → **Project Settings → API → Exposed schemas** → add **`pairplay`** (keep `public`). Without this the API returns "schema must be one of…". With the CLI, add it to `[api] schemas` in `supabase/config.toml`.
 4. **Auth → Providers**: Email is on by default. Enabling **Confirm email** is recommended (the app has a verify-email screen and resend).
@@ -118,7 +120,7 @@ Add the production URL to Supabase *Redirect URLs* (step 5 of the Supabase setup
 ```bash
 npm test            # 103 tests: database (RLS + engine, real Postgres via PGlite) + unit
 npm run test:db     # only the database tests
-npm run test:e2e    # 27 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
+npm run test:e2e    # 29 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
 ```
 
 - **Database tests** (`tests/db`) run the *real migrations and seed* on PGlite (Postgres compiled to WASM) with the real `authenticated`/`anon` roles and RLS: pairing, invitation expiry/rate-limits, cross-couple isolation, privilege escalation attempts, every game engine end-to-end, hidden answers, duplicates, timeouts, Together mode, streaks, milestones, reminders, storage policies, the partner-accepted lock, and monthsary/anniversary challenge seasons.
@@ -162,7 +164,7 @@ src/
   utils/      validation (Zod) · scoring · codes · dates · sound (Web Audio) · confetti …
   routes/ data/ styles/ assets/
 supabase/
-  migrations/ (9 files)   seed.sql   functions/delete-account
+  migrations/ (10 files)   seed.sql   functions/delete-account
 tests/{db,unit,e2e}
 ```
 
