@@ -10,7 +10,7 @@ A private web playground for couples — long-distance or on the same couch. Ans
   - **Init 🔥 (18+)** — *Would You Rather*, *Truth or Dare*, *Guess Me* and *This or That* in a flirty/playful style ("init" means hot in Bisaya), **never explicit**. Hidden until a couple opts in on that device, started only after an "we are both 18+ and comfortable" confirmation, announced to a partner who joins by link, excluded from "Quick game", and every question can be skipped.
 - **Couple space** — daily question, love notes, memories (private photos with albums, a full-screen swipeable viewer, bulk select, multi-photo upload and "On this day"), calendar & reminders, streak (a missed day never punishes), badges, friendly scoreboard. **It only opens once your partner has accepted the invitation**: until then everything in it is locked, enforced by the database (RLS and the RPCs), not just by hidden buttons. You can still play Together mode meanwhile.
 - **Monthsaries & anniversaries 💞** — set the date you got together and every **monthsary** appears in the calendar (with reminders from 3 days before). Every 12th month is the anniversary. Special **monthsary** and **anniversary challenges** unlock within 3 days either side of the date (checked by the server) and can be completed once per occasion by each partner.
-- **Polished pages** — a shared gradient hero across Home, Daily, Challenges, Calendar, Favorites, Notifications, Couple, Profile and Settings. Home announces a monthsary/anniversary happening now; Daily has progress steps, quick starters and a week strip; Challenges has levels; the Calendar shows event chips; Notifications are grouped by day with an unread filter; Settings has a section navigator; Profile has a completeness checklist, a live "how your partner sees you" preview and an unsaved-changes bar. **Partners can view each other's profile** (name, photo, bio, join dates and shared stats; never the email or settings) from a "My profile / Their profile" switcher, the top-bar partner chip, the notes header and the couple page. This relies on the existing row-level security, so there is nothing new to install.
+- **Polished pages** — a shared gradient hero across Home, Daily, Challenges, Calendar, Favorites, Notifications, Couple, Profile and Settings. Home announces a monthsary/anniversary happening now; Daily has progress steps, quick starters and a week strip; Challenges has levels; the Calendar shows event chips; Notifications are grouped by day with an unread filter; Settings has a section navigator; **Profile is a page to look at, not a form**: a themed cover, photo, name, mood, bio, "get to know me" details (birthday with a countdown and star sign, love language, favorites), a checklist, your stats and the badges you have earned, with editing on its own page (`/profile/edit`) and a live preview. **Partners can view each other's profile** (name, photo, bio, mood, favorites, join dates and shared stats; never the email or settings) from a "My profile / Their profile" switcher, the top-bar partner chip, the notes header and the couple page; their love language comes with ideas for how to make them feel loved. Birthdays appear on the shared calendar and Home's "coming up" list automatically. Cover, birthday, love language, mood and favorites need migration 12 (below); the rest works without it.
 - **Admin panel** — manage games, categories, questions, challenges, daily questions, reports.
 
 ---
@@ -40,11 +40,12 @@ npm run dev               # http://localhost:5173
 > - **Realtime publication** — PairPlay's tables are added to `supabase_realtime`; yours are not touched.
 
 1. **Create a project** (or use your existing one) at supabase.com. If it holds production data, take a backup / try it on a branch first.
-2. **Run the SQL** in order (SQL Editor, or `supabase db push`): `supabase/migrations/20240101000001_core.sql` → … → `…000010_intimacy_games.sql`, then `supabase/seed.sql`.
+2. **Run the SQL** in order (SQL Editor, or `supabase db push`): `supabase/migrations/20240101000001_core.sql` → … → `…000012_profile_extras.sql`, then `supabase/seed.sql`.
    - **Already installed migrations 1-7?** Just run **`20240101000008_bisaya_pinoy_pack.sql`**. It is additive and idempotent (safe to run twice): it adds an optional `hint` (tip) column, two categories, 11 games (~250 questions), 13 challenges and 18 daily questions, and updates `get_room_state` to return tips. If you ran an earlier draft of this migration (the one written in the Bisaya *language*), re-running this version automatically **retires** those games, challenges and daily questions (deactivates them, keeping any past results).
    - **Already installed migrations 1-8?** Run **`20240101000009_partner_gating_and_occasions.sql`** (additive and idempotent). It locks the shared space until the partner accepts (`is_couple_member` now means an *active* couple; a pending couple is only visible to its creator through the new `is_couple_participant`), adds the `monthsary` and `anniversary` challenge kinds with 12 seeded challenges, and extends reminders.
    - **Already installed migrations 1-9?** Run **`20240101000010_intimacy_games.sql`** (additive and idempotent): it adds the `Intimacy` category and the five adults-only games (132 prompts). Nothing is shown to anyone until they switch on *Show adults-only games* in the Games library or Settings.
    - **Already installed migrations 1-10?** Run **`20240101000011_longer_messages.sql`** (idempotent): love notes can now be up to **5,000** characters (was 1,000) and the message you attach when completing a challenge up to **2,000** (was 500), so a monthsary or anniversary letter fits.
+   - **Already installed migrations 1-11?** Run **`20240101000012_profile_extras.sql`** (idempotent): adds optional profile columns (birthday, love language, mood, cover theme, favorites) with validation, visible only to you and your partner through the existing profile policies. Until it runs, the app keeps working and the edit page shows a note that these fields are waiting for the update.
    > Files with the same timestamp prefix as your existing migrations can conflict in the CLI migration history. If you already use `supabase db push`, rename these files with timestamps newer than your latest migration.
 3. **Expose the schema** *(required)*: Dashboard → **Project Settings → API → Exposed schemas** → add **`pairplay`** (keep `public`). Without this the API returns "schema must be one of…". With the CLI, add it to `[api] schemas` in `supabase/config.toml`.
 4. **Auth → Providers**: Email is on by default. Enabling **Confirm email** is recommended (the app has a verify-email screen and resend).
@@ -110,7 +111,7 @@ Add the production URL to Supabase *Redirect URLs* (step 5 of the Supabase setup
 
 ## 5. Security & privacy summary
 
-- Row Level Security on every table (all in the isolated `pairplay` schema); least-privilege grants (clients can't `INSERT/UPDATE` game, score, couple-membership or notification tables; profile updates are limited to name/avatar/bio so **`role` can't be escalated**).
+- Row Level Security on every table (all in the isolated `pairplay` schema); least-privilege grants (clients can't `INSERT/UPDATE` game, score, couple-membership or notification tables; profile updates are limited to name, photo, bio and the optional extras so **`role` can't be escalated**, and the mood timestamp is set by a trigger so it can't be forged).
 - Couple data (notes, memories, answers, events) is readable only by active members. Daily answers reveal only once *you* have also answered. Unlinking archives shared data out of reach — or erases it on request (photos included).
 - Invitation codes: 8 unambiguous characters from a CSPRNG, single use, 48 h expiry, revocable, rate-limited, joiner must confirm.
 - The `pairplay-memories` bucket is private (signed URLs, 8 MB, images only). `pairplay-avatars` is public-read — documented in the Privacy Policy.
@@ -122,7 +123,7 @@ Add the production URL to Supabase *Redirect URLs* (step 5 of the Supabase setup
 ```bash
 npm test            # 103 tests: database (RLS + engine, real Postgres via PGlite) + unit
 npm run test:db     # only the database tests
-npm run test:e2e    # 51 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
+npm run test:e2e    # 54 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
 ```
 
 - **Database tests** (`tests/db`) run the *real migrations and seed* on PGlite (Postgres compiled to WASM) with the real `authenticated`/`anon` roles and RLS: pairing, invitation expiry/rate-limits, cross-couple isolation, privilege escalation attempts, every game engine end-to-end, hidden answers, duplicates, timeouts, Together mode, streaks, milestones, reminders, storage policies, the partner-accepted lock, and monthsary/anniversary challenge seasons.
@@ -166,7 +167,7 @@ src/
   utils/      validation (Zod) · scoring · codes · dates · sound (Web Audio) · confetti …
   routes/ data/ styles/ assets/
 supabase/
-  migrations/ (11 files)   seed.sql   functions/delete-account
+  migrations/ (12 files)   seed.sql   functions/delete-account
 tests/{db,unit,e2e}
 ```
 

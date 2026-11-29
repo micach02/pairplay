@@ -121,6 +121,7 @@ export default function AppLayout() {
           ))}
         </nav>
         <div className="mt-4 space-y-1 border-t border-primary-100 pt-4">
+          <SideLink to="/profile" icon={User}>Profile</SideLink>
           <SideLink to="/notifications" icon={Bell}>Notifications</SideLink>
           <SideLink to="/settings" icon={Settings}>Settings</SideLink>
         </div>

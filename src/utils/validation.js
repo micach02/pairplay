@@ -25,10 +25,23 @@ export const resetSchema = z
   .object({ password, confirm: z.string() })
   .refine((v) => v.password === v.confirm, { path: ['confirm'], message: "Passwords don't match" })
 
+const birthday = z
+  .string()
+  .optional()
+  .refine((v) => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '1900-01-01'), 'Enter a valid date')
+  .refine((v) => !v || v <= new Date().toISOString().slice(0, 10), "A birthday can't be in the future")
+
 export const profileSchema = z.object({
   display_name: z.string().trim().min(1, 'Display name is required').max(60),
   preferred_name: z.string().trim().max(60).optional().or(z.literal('')),
   bio: z.string().trim().max(280, 'Max 280 characters').optional().or(z.literal('')),
+  // the extras below need migration 12; the form leaves them out of the payload when the database lacks them
+  birthday,
+  love_language: z.enum(['words', 'time', 'gifts', 'acts', 'touch']).optional().or(z.literal('')),
+  status_emoji: z.string().trim().max(16).optional().or(z.literal('')),
+  status_text: z.string().trim().max(80, 'Max 80 characters').optional().or(z.literal('')),
+  cover: z.enum(['sunset', 'ocean', 'forest', 'lavender', 'midnight', 'rose']).optional(),
+  facts: z.record(z.string(), z.string().trim().max(80, 'Max 80 characters')).optional(),
 })
 
 export const coupleSchema = z.object({

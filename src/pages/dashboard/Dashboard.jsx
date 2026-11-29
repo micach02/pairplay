@@ -19,6 +19,7 @@ import { fetchActiveRooms, fetchCoupleStats, fetchGameHistory, listGames } from 
 import { createRoom } from '@/services/multiplayer/roomService'
 import { fetchChallenges, fetchDailyState, fetchEvents, fetchStreak, refreshMilestones } from '@/services/couples/activityService'
 import { upcomingMilestones } from '@/utils/milestones'
+import { birthdayEvents } from '@/utils/profile'
 import { daysTogether, greeting } from '@/utils/dates'
 import { useLocalStorage } from '@/hooks/useMisc'
 import { isBisaya, isNaughty } from '@/data/gameFilters'
@@ -69,7 +70,11 @@ export default function Dashboard() {
   const stats = useAsync(fetchCoupleStats, [couple?.id, shared], { enabled: shared })
   const events = useAsync(() => fetchEvents(couple.id), [couple?.id, shared], { enabled: shared })
 
-  const upcoming = useMemo(() => upcomingMilestones({ anniversary: couple?.anniversary, events: events.data || [] }), [couple?.anniversary, events.data])
+  const birthdays = useMemo(() => birthdayEvents([
+    { id: profile?.id, name: shownName(profile), birthday: profile?.birthday, you: true },
+    ...(shared && partner ? [{ id: partner.id, name: shownName(partner), birthday: partner.birthday }] : []),
+  ]), [profile, partner, shared])
+  const upcoming = useMemo(() => upcomingMilestones({ anniversary: couple?.anniversary, events: [...(events.data || []), ...birthdays] }), [couple?.anniversary, events.data, birthdays])
 
   // Adults-only games are never surfaced automatically (featured, quick game); they live in the library behind an opt-in.
   const roomGames = (games.data || []).filter((g) => g.engine !== 'challenges' && !isNaughty(g))

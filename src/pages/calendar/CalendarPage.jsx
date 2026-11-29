@@ -9,7 +9,7 @@ import Input, { Select, Textarea } from '@/components/common/Input'
 import { Badge, Card, EmptyState, Skeleton } from '@/components/common/Display'
 import Hero, { HeroChip } from '@/components/common/Hero'
 import Modal, { ConfirmDialog } from '@/components/common/Modal'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth, shownName } from '@/contexts/AuthContext'
 import { useCouple } from '@/contexts/CoupleContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
@@ -20,6 +20,7 @@ import { dayjs, daysUntil, isoDate, nextOccurrence } from '@/utils/dates'
 import { relativeDay } from '@/utils/milestones'
 import { eventSchema } from '@/utils/validation'
 import { friendlyError } from '@/utils/errors'
+import { birthdayEvents } from '@/utils/profile'
 import { cn } from '@/utils/cn'
 
 const KIND = {
@@ -79,8 +80,8 @@ function EventModal({ open, onClose, initial, onSaved, coupleId, userId }) {
 
 function CalendarContent() {
   useDocumentTitle('Calendar')
-  const { user } = useAuth()
-  const { couple } = useCouple()
+  const { user, profile } = useAuth()
+  const { couple, partner } = useCouple()
   const toast = useToast()
   const events = useAsync(() => fetchEvents(couple.id), [couple.id])
   const [month, setMonth] = useState(dayjs().startOf('month'))
@@ -88,7 +89,14 @@ function CalendarContent() {
   const [editing, setEditing] = useState(null)
   const [toDelete, setToDelete] = useState(null)
 
-  const occ = useMemo(() => occurrencesInMonth(events.data ?? [], couple.anniversary, month), [events.data, couple.anniversary, month])
+  // birthdays come from the two profiles, so they are always in sync and never stored as events
+  const birthdays = useMemo(() => birthdayEvents([
+    { id: user.id, name: shownName(profile), birthday: profile?.birthday, you: true, to: '/profile/edit' },
+    ...(partner ? [{ id: partner.id, name: shownName(partner), birthday: partner.birthday, to: '/profile/partner' }] : []),
+  ]), [user.id, profile, partner])
+  const allEvents = useMemo(() => [...(events.data ?? []), ...birthdays], [events.data, birthdays])
+
+  const occ = useMemo(() => occurrencesInMonth(allEvents, couple.anniversary, month), [allEvents, couple.anniversary, month])
   const byDay = useMemo(() => {
     const m = new Map()
     occ.forEach((o) => m.set(o.date.format('YYYY-MM-DD'), [...(m.get(o.date.format('YYYY-MM-DD')) ?? []), o]))
@@ -98,7 +106,7 @@ function CalendarContent() {
   const selectedItems = byDay.get(selected.format('YYYY-MM-DD')) ?? []
 
   const upcoming = useMemo(() => {
-    const all = (events.data ?? []).map((e) => ({ ...e, next: nextOccurrence(e.event_date, e.repeats_yearly) }))
+    const all = allEvents.map((e) => ({ ...e, next: nextOccurrence(e.event_date, e.repeats_yearly) }))
     const anniv = nextAnniversary(couple.anniversary)
     if (anniv) all.push({ id: 'anniversary', title: anniv.years >= 1 ? `Our ${anniv.years}-year anniversary 💍` : 'Our anniversary 💍', kind: 'anniversary', next: anniv.date })
     const ms = nextMonthsary(couple.anniversary)
@@ -108,7 +116,7 @@ function CalendarContent() {
       .filter((e) => e.left >= 0)
       .sort((a, b) => a.left - b.left)
       .slice(0, 6)
-  }, [events.data, couple.anniversary])
+  }, [allEvents, couple.anniversary])
 
   return (
     <div className="space-y-6">
@@ -205,7 +213,7 @@ function CalendarContent() {
                       <p className="text-xs font-semibold text-ink-soft">{KIND[o.kind].label}{o.repeats_yearly ? ' · yearly' : ''}{o.notes ? ` · ${o.notes}` : ''}</p>
                     </div>
                     {o.synthetic ? (
-                      <Button as={Link} to="/pair" variant="ghost" size="sm">Edit</Button>
+                      <Button as={Link} to={o.editTo ?? '/pair'} variant="ghost" size="sm">{o.editTo === '/profile/partner' ? 'View' : 'Edit'}</Button>
                     ) : (
                       <>
                         <Button variant="ghost" size="sm" onClick={() => setEditing(o)}>Edit</Button>

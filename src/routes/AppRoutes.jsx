@@ -37,6 +37,7 @@ const Memories = lazy(() => import('@/pages/memories/Memories'))
 const CalendarPage = lazy(() => import('@/pages/calendar/CalendarPage'))
 const Profile = lazy(() => import('@/pages/profile/Profile'))
 const PartnerProfile = lazy(() => import('@/pages/profile/PartnerProfile'))
+const ProfileEdit = lazy(() => import('@/pages/profile/ProfileEdit'))
 const Settings = lazy(() => import('@/pages/profile/Settings'))
 
 const AdminLayout = lazy(() => import('@/pages/admin/AdminLayout'))
@@ -86,6 +87,7 @@ export default function AppRoutes() {
             <Route path="notifications" element={<Notifications />} />
             <Route path="profile" element={<Profile />} />
             <Route path="profile/partner" element={<PartnerProfile />} />
+            <Route path="profile/edit" element={<ProfileEdit />} />
             <Route path="settings" element={<Settings />} />
 
             <Route element={<RequireAdmin />}>

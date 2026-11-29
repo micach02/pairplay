@@ -1,7 +1,9 @@
 import { db, rpc, unwrap } from '@/services/supabase/client'
 import { softError } from '@/utils/errors'
+import { pickProfile } from '@/utils/profile'
 
-const PROFILE_COLS = 'id, display_name, preferred_name, avatar_url, bio, created_at'
+// `profiles(*)` + the pickProfile whitelist: works before and after migration 12 (extra profile columns).
+const PROFILE_COLS = '*'
 
 /** The caller's active couple (pending or active) with both members' profiles. */
 export async function fetchCouple(userId) {
@@ -30,7 +32,7 @@ export async function fetchCouple(userId) {
   return {
     ...row.couples,
     myRole: row.role,
-    members: members.map((m) => ({ ...m.profiles, role: m.role, joined_at: m.joined_at })),
+    members: members.map((m) => ({ ...pickProfile(m.profiles), role: m.role, joined_at: m.joined_at })),
     invitation,
   }
 }

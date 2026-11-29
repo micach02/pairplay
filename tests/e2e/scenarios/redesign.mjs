@@ -93,9 +93,9 @@ export default async function redesignScenarios({ backend, PORT, openDevice, wai
     await L.ctx.close()
   })
 
-  await scenario('Profile: the preview of how your partner sees you updates as you type', async () => {
+  await scenario('Edit profile: the preview of how your partner sees you updates as you type', async () => {
     const L = await openDevice(lia, { name: 'Lia-profile' })
-    await L.page.goto(`${base}/profile`)
+    await L.page.goto(`${base}/profile/edit`)
     await wait(L.page, 'How your partner sees you')
     await L.page.$eval('input[name="preferred_name"]', (el) => { el.focus(); el.select() })
     await L.page.keyboard.type('Lia-bear')
@@ -129,7 +129,7 @@ export default async function redesignScenarios({ backend, PORT, openDevice, wai
 
   await scenario('No main page scrolls sideways on a phone', async () => {
     const M = await openDevice(lia, { mobile: true, name: 'Lia-m' })
-    const routes = ['/dashboard', '/daily', '/notes', '/challenges', '/calendar', '/favorites', '/notifications', '/pair', '/profile', '/profile/partner', '/settings', '/games', '/games/would-you-rather', '/memories']
+    const routes = ['/dashboard', '/daily', '/notes', '/challenges', '/calendar', '/favorites', '/notifications', '/pair', '/profile', '/profile/partner', '/profile/edit', '/settings', '/games', '/games/would-you-rather', '/memories']
     const bad = []
     for (const r of routes) {
       await M.page.goto(base + r)
@@ -197,26 +197,118 @@ export default async function redesignScenarios({ backend, PORT, openDevice, wai
     await P.ctx.close()
   })
 
-  await scenario('My profile: completeness nudges and an unsaved-changes bar you can discard', async () => {
+  await scenario('My profile is a page to look at, not a form; editing is a separate page with a save bar you can discard', async () => {
     const quinn = await backend.user('Quinn')
     const Q = await openDevice(quinn, { name: 'Quinn' })
     await Q.page.goto(`${base}/profile`)
     await wait(Q.page, 'Make it yours')
     await wait(Q.page, '0%')
     await wait(Q.page, 'Add a photo')
-    await Q.page.waitForSelector('textarea')
+    await wait(Q.page, 'How are you feeling?')
+    await wait(Q.page, 'Edit profile')
+    if (await Q.page.$('form') || await Q.page.$('textarea') || await Q.page.$('input[type="text"]')) throw new Error('the profile page should not be a form')
+    await shot(Q, '80-profile-showcase')
+
+    // a nudge jumps straight to its field on the edit page
+    await click(Q.page, 'Write a short bio')
+    await wait(Q.page, 'Edit profile')
+    await Q.page.waitForFunction(() => document.activeElement && document.activeElement.id === 'bio', { timeout: 5000 })
     await Q.page.type('textarea', 'Hello there')
     await wait(Q.page, 'Unsaved changes')
     await wait(Q.page, '11/280')                                                       // bio counter
-    await shot(Q, '80-profile-unsaved')
+    await shot(Q, '81-profile-unsaved')
     await click(Q.page, 'Discard')
-    await Q.page.waitForFunction(() => !document.body.innerText.includes('Unsaved changes'), { timeout: 5000 })
+    await wait(Q.page, 'No changes yet')
     if ((await Q.page.$eval('textarea', (el) => el.value)) !== '') throw new Error('Discard did not clear the edit')
-    // save for real: the bar goes away and the nudge for the bio is ticked
+    // save for real: you land back on your profile with the bio shown and the nudge ticked
     await Q.page.type('textarea', 'Now with a bio')
     await click(Q.page, 'Save changes')
     await wait(Q.page, 'Profile saved')
-    await Q.page.waitForFunction(() => document.body.innerText.includes('33%'), { timeout: 8000 })
+    await wait(Q.page, 'About me')
+    await wait(Q.page, 'Now with a bio')
+    if (!Q.page.url().endsWith('/profile')) throw new Error('should return to /profile, got ' + Q.page.url())
+    await Q.page.waitForFunction(() => document.body.innerText.includes('17%'), { timeout: 8000 })   // 1 of 6 steps
     await Q.ctx.close()
+  })
+
+  await scenario('Profile extras: birthday, love language, favorites, cover and mood reach the partner, the calendar and the dashboard', async () => {
+    const d = new Date(Date.now() + 5 * 864e5)
+    const mm = String(d.getMonth() + 1).padStart(2, '0')
+    const dd = String(d.getDate()).padStart(2, '0')
+    const L = await openDevice(lia, { name: 'Lia-extras' })
+    await L.page.goto(`${base}/profile/edit`)
+    await wait(L.page, 'Birthday & love language')
+    await L.page.waitForSelector('#birthday')
+    await L.page.evaluate((v) => {                                                    // a date input: set it the way React expects
+      const el = document.getElementById('birthday')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }, `1996-${mm}-${dd}`)
+    await L.page.select('#love_language', 'touch')
+    await L.page.type('#fav_food', 'Sinigang')
+    await L.page.type('#fav_song', 'Kay Tagal Kitang Hinintay')
+    await click(L.page, 'Hungry')                                                     // quick mood chip fills emoji + text
+    await L.page.click('button[aria-label="Ocean"]')
+    await L.page.waitForFunction(() => document.querySelector('button[aria-label="Ocean"]').getAttribute('aria-checked') === 'true')
+    await shot(L, '82-profile-edit-extras')
+    await click(L.page, 'Save changes')
+    await wait(L.page, 'Profile saved')
+    await wait(L.page, 'Get to know me')
+    await wait(L.page, 'Physical touch')
+    await wait(L.page, 'Sinigang')
+    await wait(L.page, 'Hungry')                                                      // the mood bubble on the banner
+    await wait(L.page, 'Your birthday is in 5 days')
+    const desktopLink = await L.page.$('aside a[href="/profile"]')
+    if (!desktopLink) throw new Error('Profile is missing from the sidebar')
+    await shot(L, '83-profile-extras')
+    await L.ctx.close()
+
+    // the partner sees them, including how to love Lia and the birthday countdown
+    const K = await openDevice(kit, { name: 'Kit-extras' })
+    await K.page.goto(`${base}/profile/partner`)
+    await wait(K.page, 'Get to know Lia')
+    await wait(K.page, 'Physical touch')
+    await wait(K.page, 'Kay Tagal Kitang Hinintay')
+    await wait(K.page, 'Hungry')
+    await wait(K.page, 'How Lia feels loved')
+    await wait(K.page, "Lia's birthday is in 5 days")
+    await shot(K, '84-partner-profile-extras')
+
+    // ...and the birthday lands on the shared calendar and in the "coming up" list
+    await K.page.goto(`${base}/calendar`)
+    await wait(K.page, "Lia's birthday")
+    await K.page.goto(`${base}/dashboard`)
+    await wait(K.page, "Lia's birthday")
+    await K.ctx.close()
+  })
+
+  await scenario('One tap sets your mood and your partner sees it; it can be cleared', async () => {
+    const K = await openDevice(kit, { name: 'Kit-mood' })
+    await K.page.goto(`${base}/profile`)
+    await wait(K.page, 'How are you feeling?')
+    await click(K.page, 'Sleepy')
+    await wait(K.page, 'Mood set: Sleepy')
+    const L = await openDevice(lia, { name: 'Lia-mood' })
+    await L.page.goto(`${base}/profile/partner`)
+    await wait(L.page, 'Sleepy')
+    await L.ctx.close()
+    await click(K.page, 'Clear')
+    await wait(K.page, 'Mood cleared')
+    const left = await db.query(`select status_emoji, status_text, status_updated_at from pairplay.profiles where id = $1`, [kit.id])
+    if (left.rows[0].status_text !== null || left.rows[0].status_updated_at !== null) throw new Error('mood not cleared in the database')
+    await K.ctx.close()
+  })
+
+  await scenario('Profile pages fit a phone once they are full of details', async () => {
+    const M = await openDevice(lia, { mobile: true, name: 'Lia-profile-m' })
+    for (const r of ['/profile', '/profile/edit', '/profile/partner']) {
+      await M.page.goto(base + r)
+      await new Promise((res) => setTimeout(res, 1500))
+      if (await sideways(M.page)) throw new Error(r + ' scrolls sideways on a phone')
+    }
+    await M.page.goto(`${base}/profile`)
+    await wait(M.page, 'Get to know me')
+    await shot(M, '85-profile-mobile')
+    await M.ctx.close()
   })
 }

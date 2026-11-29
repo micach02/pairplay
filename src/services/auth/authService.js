@@ -1,6 +1,7 @@
 import { db, unwrap } from '@/services/supabase/client'
 import { siteUrl } from '@/utils/env'
 import { AVATAR_MAX_BYTES, AVATAR_TYPES, validateImage } from '@/utils/validation'
+import { cleanFacts, pickProfile } from '@/utils/profile'
 
 export async function signUp({ email, password, displayName }) {
   const { data, error } = await db().auth.signUp({
@@ -42,17 +43,20 @@ export async function resendVerification(email) {
   if (error) throw error
 }
 
+// `select *` + a whitelist (pickProfile) keeps the app working before migration 12 adds the extra columns.
 export async function fetchProfile(userId) {
-  return unwrap(
-    await db().from('profiles').select('id, display_name, preferred_name, avatar_url, bio, role, created_at').eq('id', userId).single(),
-  )
+  return pickProfile(unwrap(await db().from('profiles').select('*').eq('id', userId).single()))
 }
 
+const EDITABLE = ['display_name', 'preferred_name', 'avatar_url', 'bio', 'birthday', 'love_language', 'status_emoji', 'status_text', 'cover', 'facts']
 export async function updateProfile(userId, patch) {
-  const allowed = ['display_name', 'preferred_name', 'avatar_url', 'bio']
-  const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k)).map(([k, v]) => [k, v === '' ? null : v]))
+  const clean = Object.fromEntries(
+    Object.entries(patch)
+      .filter(([k]) => EDITABLE.includes(k))
+      .map(([k, v]) => [k, k === 'facts' ? cleanFacts(v) : k === 'cover' ? v : typeof v === 'string' && v.trim() === '' ? null : v]),
+  )
   if ('display_name' in clean && !clean.display_name) throw new Error('Display name is required')
-  return unwrap(await db().from('profiles').update(clean).eq('id', userId).select('id, display_name, preferred_name, avatar_url, bio, role, created_at').single())
+  return pickProfile(unwrap(await db().from('profiles').update(clean).eq('id', userId).select('*').single()))
 }
 
 /** Upload to the public `avatars` bucket under the user's own folder. */
