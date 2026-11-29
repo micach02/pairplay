@@ -1,5 +1,5 @@
-import { useId } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { useId, useState } from 'react'
+import { ChevronDown, Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/utils/cn'
 
 const base =
@@ -40,9 +40,11 @@ function describedBy(id, hint, error) {
   return error ? `${id}-err` : hint ? `${id}-hint` : undefined
 }
 
-export default function Input({ label, hint, error, icon: Icon, className, wrapperClassName, ref, required, ...props }) {
+export default function Input({ label, hint, error, icon: Icon, className, wrapperClassName, ref, required, type, ...props }) {
   const auto = useId()
   const id = props.id || auto
+  const [reveal, setReveal] = useState(false)
+  const isPassword = type === 'password'
   return (
     <Field label={label} hint={hint} error={error} id={id} className={wrapperClassName} required={required}>
       <div className="relative">
@@ -51,11 +53,23 @@ export default function Input({ label, hint, error, icon: Icon, className, wrapp
           id={id}
           ref={ref}
           required={required}
+          type={isPassword && reveal ? 'text' : type}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, hint, error)}
-          className={cn(base, 'min-h-12', Icon && 'pl-11', error ? 'border-danger/60' : 'border-primary-100', className)}
+          className={cn(base, 'min-h-12', Icon && 'pl-11', isPassword && 'pr-12', error ? 'border-danger/60' : 'border-primary-100', className)}
           {...props}
         />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setReveal((v) => !v)}
+            aria-label={reveal ? 'Hide password' : 'Show password'}
+            aria-pressed={reveal}
+            className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl text-ink-soft hover:bg-primary-50"
+          >
+            {reveal ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+          </button>
+        )}
       </div>
     </Field>
   )

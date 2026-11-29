@@ -27,11 +27,17 @@ export const daysUntil = (date, today = dayjs()) => dayjs(date).startOf('day').d
 
 /** Time-of-day greeting */
 export function greeting(date = new Date()) {
+  return { 'greet.late': 'Still up', 'greet.morning': 'Good morning', 'greet.afternoon': 'Good afternoon', 'greet.evening': 'Good evening' }[greetingKey(date)]
+}
+
+/** Translation key for the time-of-day greeting (11:00-13:59 is "udto" in Bisaya). */
+export function greetingKey(date = new Date()) {
   const h = date.getHours()
-  if (h < 5) return 'Still up'
-  if (h < 12) return 'Good morning'
-  if (h < 18) return 'Good afternoon'
-  return 'Good evening'
+  if (h < 5) return 'greet.late'
+  if (h < 11) return 'greet.morning'
+  if (h < 14) return 'greet.noon'
+  if (h < 18) return 'greet.afternoon'
+  return 'greet.evening'
 }
 
 /** Days since a date */

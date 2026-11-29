@@ -2,6 +2,7 @@
 import { createKit } from './kit.mjs'
 import roomScenarios from './scenarios/room.mjs'
 import appScenarios from './scenarios/app.mjs'
+import packScenarios from './scenarios/pack.mjs'
 
 const kit = await createKit()
 let failed = 1
@@ -10,6 +11,8 @@ try {
   await roomScenarios(kit)
   console.log('\nApp pages, pairing & daily activities')
   await appScenarios(kit)
+  console.log('\nBisaya pack, 18+ gate & onboarding')
+  await packScenarios(kit)
 } catch (e) {
   kit.fail('harness', e)
 } finally {

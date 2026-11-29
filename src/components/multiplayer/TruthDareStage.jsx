@@ -4,6 +4,7 @@ import Avatar from '@/components/common/Avatar'
 import Button from '@/components/common/Button'
 import { Badge } from '@/components/common/Display'
 import StickyAction from '@/components/multiplayer/StickyAction'
+import { usePrefs } from '@/contexts/PrefsContext'
 import { isLastRound } from '@/utils/room'
 import { celebrate } from '@/utils/confetti'
 import { playSound } from '@/utils/sound'
@@ -11,6 +12,7 @@ import { playSound } from '@/utils/sound'
 const titleCase = (s = '') => s.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
 export default function TruthDareStage({ d, rt }) {
+  const { showHints } = usePrefs()
   const { round, room } = d
   const { actions, busy } = rt
   const player = d.playerById[round.subject_player_id]
@@ -75,6 +77,7 @@ export default function TruthDareStage({ d, rt }) {
           {q.is_custom && <Badge tone="white">💜 Yours</Badge>}
         </div>
         <h2 className="text-2xl leading-snug sm:text-3xl">{q.prompt}</h2>
+        {q.hint && showHints && <p className="mt-3 text-sm font-semibold italic text-white/85"><span aria-hidden>💬 </span><span className="sr-only">English hint: </span>{q.hint}</p>}
       </div>
     </motion.div>
   )

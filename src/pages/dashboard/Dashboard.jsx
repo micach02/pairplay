@@ -6,7 +6,7 @@ import Button from '@/components/common/Button'
 import { Badge, Card, CardSkeletons, EmptyState } from '@/components/common/Display'
 import GameCard from '@/components/games/GameCard'
 import {
-  ActiveSessions, ActivityFeed, BadgesCard, DailyChallengeCard, DailyQuestionCard, RecentGames, SectionTitle, StatsCard, StreakCard, UpcomingCard,
+  ActiveSessions, ActivityFeed, BadgesCard, DailyChallengeCard, DailyQuestionCard, GettingStarted, RecentGames, SectionTitle, StatsCard, StreakCard, UpcomingCard,
 } from '@/components/dashboard/Widgets'
 import { useAuth, shownName } from '@/contexts/AuthContext'
 import { useCouple, statusLabel } from '@/contexts/CoupleContext'
@@ -18,7 +18,10 @@ import { fetchActiveRooms, fetchCoupleStats, fetchGameHistory, listGames } from 
 import { createRoom } from '@/services/multiplayer/roomService'
 import { fetchChallenges, fetchDailyState, fetchEvents, fetchStreak, refreshMilestones } from '@/services/couples/activityService'
 import { upcomingMilestones } from '@/utils/milestones'
-import { greeting } from '@/utils/dates'
+import { greetingKey } from '@/utils/dates'
+import { usePrefs } from '@/contexts/PrefsContext'
+import { useLocalStorage } from '@/hooks/useMisc'
+import { isBisaya, isNaughty } from '@/data/gameFilters'
 import { friendlyError } from '@/utils/errors'
 
 function MainAction({ icon: Icon, label, hint, onClick, to, tone = 'white', loading }) {
@@ -52,6 +55,8 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const favorites = useFavorites()
   const [quickBusy, setQuickBusy] = useState(false)
+  const { t } = usePrefs()
+  const [onboardingHidden, setOnboardingHidden] = useLocalStorage('pp_onboarding_hidden', false)
 
   const hasCouple = Boolean(couple)
   const games = useAsync(listGames, [])
@@ -66,8 +71,10 @@ export default function Dashboard() {
 
   const upcoming = useMemo(() => upcomingMilestones({ anniversary: couple?.anniversary, events: events.data || [] }), [couple?.anniversary, events.data])
 
-  const roomGames = (games.data || []).filter((g) => g.engine !== 'challenges')
-  const featured = roomGames.filter((g) => g.is_featured).slice(0, 3)
+  // Adults-only games are never surfaced automatically (featured, quick game); they live in the library behind an opt-in.
+  const roomGames = (games.data || []).filter((g) => g.engine !== 'challenges' && !isNaughty(g))
+  const featured = roomGames.filter((g) => g.is_featured && !isBisaya(g)).slice(0, 3)
+  const bisayaGames = roomGames.filter(isBisaya).slice(0, 3)
   const favGames = (games.data || []).filter((g) => favorites.set.has(g.id)).slice(0, 3)
 
   const quickGame = async () => {
@@ -100,7 +107,7 @@ export default function Dashboard() {
         <div className="pointer-events-none absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-blush-400/30" aria-hidden />
         <div className="relative flex flex-wrap items-center justify-between gap-5">
           <div>
-            <p className="text-sm font-bold text-white/80">{greeting()},</p>
+            <p className="text-sm font-bold text-white/80">{t(greetingKey())},</p>
             <h1 className="text-3xl sm:text-4xl">{displayName} 👋</h1>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Badge tone="white">
@@ -120,15 +127,26 @@ export default function Dashboard() {
 
       {/* Main actions */}
       <section aria-label="Quick actions" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MainAction icon={Users} label="Play together" hint="Browse all games" to="/games" tone="love" />
+        <MainAction icon={Users} label={t('dash.play')} hint={t('dash.play.hint')} to="/games" tone="love" />
         {isConnected ? (
-          <MainAction icon={HeartHandshake} label="Our space" hint="Manage your couple" to="/pair" />
+          <MainAction icon={HeartHandshake} label={t('dash.space')} hint={t('dash.space.hint')} to="/pair" />
         ) : (
-          <MainAction icon={UserPlus} label="Invite partner" hint={status === 'invitation_pending' ? 'Share your code' : 'Create a couple space'} to="/pair" />
+          <MainAction icon={UserPlus} label={t('dash.invite')} hint={status === 'invitation_pending' ? 'Share your code' : 'Create a couple space'} to="/pair" />
         )}
-        <MainAction icon={Shuffle} label="Quick game" hint="Surprise me!" onClick={quickGame} loading={quickBusy} tone="primary" />
-        <MainAction icon={MessageCircleQuestion} label="Daily question" hint="Answer & reveal" to="/daily" />
+        <MainAction icon={Shuffle} label={t('dash.quick')} hint={t('dash.quick.hint')} onClick={quickGame} loading={quickBusy} tone="primary" />
+        <MainAction icon={MessageCircleQuestion} label={t('dash.daily')} hint={t('dash.daily.hint')} to="/daily" />
       </section>
+
+      {/* First-run checklist (hides itself once everything is done, or when dismissed) */}
+      {!onboardingHidden && !coupleLoading && !history.loading && (!hasCouple || !daily.loading) && (() => {
+        const steps = [
+          { label: 'Create your couple space', hint: 'A private home for the two of you.', to: '/pair', cta: 'Create', done: hasCouple },
+          { label: 'Connect your partner', hint: 'Share your invitation link or code.', to: '/pair', cta: 'Invite', done: isConnected },
+          { label: 'Play your first game', hint: 'Together mode works on one phone.', to: '/games', cta: 'Pick a game', done: (history.data?.length ?? 0) > 0 },
+          { label: "Answer today's question", hint: 'Reveal answers once you both reply.', to: '/daily', cta: 'Answer', done: Boolean(daily.data?.my_answer) || (streak.data?.total_days ?? 0) > 0 },
+        ]
+        return steps.every((s) => s.done) ? null : <GettingStarted steps={steps} onDismiss={() => setOnboardingHidden(true)} />
+      })()}
 
       {/* Pairing prompt or daily rhythm */}
       {!coupleLoading && !hasCouple ? (
@@ -151,6 +169,17 @@ export default function Dashboard() {
       <div className="grid gap-8 lg:grid-cols-3">
         <div className="space-y-8 lg:col-span-2">
           <ActiveSessions rooms={rooms.data} />
+
+          {bisayaGames.length > 0 && (
+            <section aria-label="Bisaya and Pinoy games">
+              <SectionTitle title="Bisaya & Pinoy 🌴" to="/games?filter=bisaya" icon={Play} />
+              <div className="grid gap-4 sm:grid-cols-3">
+                {bisayaGames.map((g) => (
+                  <GameCard key={g.id} game={g} compact favorite={favorites.isFavorite(g.id)} onToggleFavorite={favorites.toggle} />
+                ))}
+              </div>
+            </section>
+          )}
 
           <section aria-label="Featured games">
             <SectionTitle title="Featured games" to="/games" icon={Play} />

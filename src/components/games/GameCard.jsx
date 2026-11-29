@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
-import { Clock, Heart, Users } from 'lucide-react'
+import { Clock, Flame, Heart, Users } from 'lucide-react'
 import GameArt from '@/components/games/GameArt'
 import { Badge } from '@/components/common/Display'
 import Button from '@/components/common/Button'
+import { isBisaya, isNaughty } from '@/data/gameFilters'
 import { cn } from '@/utils/cn'
 
 const DIFF_TONE = { easy: 'green', medium: 'amber', spicy: 'pink' }
@@ -11,17 +12,23 @@ const DIFF_TONE = { easy: 'green', medium: 'amber', spicy: 'pink' }
 export default function GameCard({ game, favorite = false, onToggleFavorite, compact = false, className }) {
   const href = `/games/${game.slug}`
   const players = game.min_players === game.max_players ? `${game.max_players} players` : `${game.min_players}–${game.max_players} players`
+  const naughty = isNaughty(game)
   return (
     <article
       className={cn(
-        'group relative flex flex-col overflow-hidden rounded-3xl border border-primary-100/70 bg-white shadow-soft transition-all duration-200 hover:-translate-y-1 hover:shadow-card',
+        'group relative flex flex-col overflow-hidden rounded-3xl border bg-white shadow-soft transition-all duration-200 hover:-translate-y-1 hover:shadow-card',
+        naughty ? 'border-rose-200' : 'border-primary-100/70',
         className,
       )}
     >
       <Link to={href} className="block" tabIndex={-1} aria-hidden>
         <div className={cn('relative', compact ? 'h-28' : 'h-36')}>
           <GameArt game={game} emojiClass={compact ? 'text-5xl' : 'text-6xl'} />
-          {game.is_featured && <Badge tone="white" className="absolute left-3 top-3 shadow-soft">✨ Featured</Badge>}
+          <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
+            {game.is_featured && <Badge tone="white" className="shadow-soft">✨ Featured</Badge>}
+            {naughty && <Badge tone="red" icon={Flame} className="bg-rose-600 text-white shadow-soft">18+</Badge>}
+            {isBisaya(game) && !naughty && <Badge tone="white" className="shadow-soft">🌴 Bisaya</Badge>}
+          </div>
         </div>
       </Link>
       {onToggleFavorite && (
@@ -50,7 +57,7 @@ export default function GameCard({ game, favorite = false, onToggleFavorite, com
             <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" aria-hidden />{players}</span>
             <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden />~{game.duration_minutes} min</span>
           </div>
-          <Button as="span" size="sm" className="relative z-10 pointer-events-none">
+          <Button as="span" size="sm" variant={naughty ? 'love' : 'primary'} className="relative z-10 pointer-events-none">
             Play
           </Button>
         </div>

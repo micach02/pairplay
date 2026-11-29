@@ -4,7 +4,9 @@ A private web playground for couples — long-distance or on the same couch. Ans
 
 - **Long-distance mode** — two accounts, two devices, one live room. Synchronized questions, hidden answers until reveal, turns, timers, reactions, presence, reconnection.
 - **Together mode** — pass-the-phone on one device, no second account needed.
-- **10 games** — Who Knows Who Better?, Would You Rather?, Truth or Dare, Couple Trivia, Memory Lane, This or That, Deep Talk, Couple Challenges, Guess My Answer, Love Language Quiz.
+- **21 games** — the 10 classics (Who Knows Who Better?, Would You Rather?, Truth or Dare, Couple Trivia, Memory Lane, This or That, Deep Talk, Couple Challenges, Guess My Answer, Love Language Quiz) **plus 11 new ones**:
+  - **Bisaya & Pinoy 🌴** — *Pili-a Ta!*, *Kani o Kana?*, *Tanong: Pinoy Trivia*, *Unsa Ni? (Bisaya words)*, *Pangutana sa Kasing-kasing*, *Handumanan*, *Tinuod o Hagit*. Questions are in Bisaya with an **English hint underneath** so a partner who doesn't speak it can join in (hide hints in Settings).
+  - **Init 🔥 (18+)** — *Pili-a Ta*, *Tinuod o Hagit*, *Kilala Ko Ka?*, *Kani o Kana?* in flirty/playful style, **never explicit**. Hidden until a couple opts in on that device, started only after an "we are both 18+ and comfortable" confirmation, announced to a partner who joins by link, excluded from "Quick game", and every question can be skipped.
 - **Couple space** — daily question, love notes, memories (private photos), calendar & reminders, streak (a missed day never punishes), badges, friendly scoreboard.
 - **Admin panel** — manage games, categories, questions, challenges, daily questions, reports.
 
@@ -35,7 +37,8 @@ npm run dev               # http://localhost:5173
 > - **Realtime publication** — PairPlay's tables are added to `supabase_realtime`; yours are not touched.
 
 1. **Create a project** (or use your existing one) at supabase.com. If it holds production data, take a backup / try it on a branch first.
-2. **Run the SQL** in order (SQL Editor, or `supabase db push`): `supabase/migrations/20240101000001_core.sql` → … → `…000007_storage_realtime_grants.sql`, then `supabase/seed.sql`.
+2. **Run the SQL** in order (SQL Editor, or `supabase db push`): `supabase/migrations/20240101000001_core.sql` → … → `…000008_bisaya_pinoy_pack.sql`, then `supabase/seed.sql`.
+   - **Already installed migrations 1-7?** Just run **`20240101000008_bisaya_pinoy_pack.sql`**. It is additive and idempotent (safe to run twice): it adds a `hint` column, two categories, 11 games (~250 questions), 12 challenges and 18 daily questions, and updates `get_room_state` to return hints.
    > Files with the same timestamp prefix as your existing migrations can conflict in the CLI migration history. If you already use `supabase db push`, rename these files with timestamps newer than your latest migration.
 3. **Expose the schema** *(required)*: Dashboard → **Project Settings → API → Exposed schemas** → add **`pairplay`** (keep `public`). Without this the API returns "schema must be one of…". With the CLI, add it to `[api] schemas` in `supabase/config.toml`.
 4. **Auth → Providers**: Email is on by default. Enabling **Confirm email** is recommended (the app has a verify-email screen and resend).
@@ -113,7 +116,7 @@ Add the production URL to Supabase *Redirect URLs* (step 5 of the Supabase setup
 ```bash
 npm test            # 103 tests: database (RLS + engine, real Postgres via PGlite) + unit
 npm run test:db     # only the database tests
-npm run test:e2e    # 19 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
+npm run test:e2e    # 23 browser scenarios (needs Google Chrome; set CHROME_PATH if not auto-found)
 ```
 
 - **Database tests** (`tests/db`) run the *real migrations and seed* on PGlite (Postgres compiled to WASM) with the real `authenticated`/`anon` roles and RLS: pairing, invitation expiry/rate-limits, cross-couple isolation, privilege escalation attempts, every game engine end-to-end, hidden answers, duplicates, timeouts, Together mode, streaks, milestones, reminders, storage policies.
@@ -128,7 +131,14 @@ Coverage of the 15 required scenarios: register/login redirect guard, couple cre
 - PGlite is single-connection, so true parallel `FOR UPDATE` contention is covered by design, not by a parallel test.
 - Privacy Policy / Terms are plain-language templates; have them reviewed for your jurisdiction.
 
-## 7. Design notes
+## 7. Bisaya flavor & content notes
+
+- **UI labels**: a one-tap **EN / Bisaya** toggle in the top bar (and in Settings) switches menus, dashboard actions and game buttons to Bisaya (`src/data/strings.js`). It is stored on the device; English is the default and the fallback.
+- **Hints**: `game_questions.hint` holds the English translation shown under Bisaya prompts; admins can edit it in the question editor.
+- ⚠️ **Please have a native Bisaya speaker review the Bisaya text** (questions in `supabase/migrations/…000008…`, UI strings in `src/data/strings.js`). It was written to be natural and everyday, but regional usage varies and I can't guarantee every phrasing. Trivia facts (festivals, places, food) were chosen to be well-known, but double-check them too.
+- Emoji choice: flag emoji don't render on Windows, so 🌴 is used instead of 🇵🇭.
+
+## 8. Design notes
 
 - Palette tokens live in `tailwind.config.js`. Two small, deliberate WCAG adjustments: secondary text `#77738B` → `#6F6B84` (4.28:1 → 4.80:1 on the page background), and gradients behind white text start at Purple-600 / end at Pink-600 so contrast stays ≥ 4.5:1. The brand Purple `#8B5CF6` and Soft Pink `#F472B6` remain the accent colors.
 - Accessibility: skip link, labelled controls, visible focus, ARIA tabs/dialog/menu/radiogroup, `aria-live` status messages, `prefers-reduced-motion` honored (CSS + Framer Motion), keyboard-operable dialogs with focus trap.
@@ -138,7 +148,7 @@ Coverage of the 15 required scenarios: register/login redirect guard, couple cre
 - Days are UTC so both partners share the same "today".
 - Deleting your account removes your data; if you *created* the couple space, its shared content is deleted with it (privacy-first erasure).
 
-## 8. Project structure
+## 9. Project structure
 
 ```
 src/
@@ -150,11 +160,11 @@ src/
   utils/      validation (Zod) · scoring · codes · dates · sound (Web Audio) · confetti …
   routes/ data/ styles/ assets/
 supabase/
-  migrations/ (7 files)   seed.sql   functions/delete-account
+  migrations/ (8 files)   seed.sql   functions/delete-account
 tests/{db,unit,e2e}
 ```
 
-## 9. Useful commands
+## 10. Useful commands
 
 | | |
 |---|---|

@@ -12,8 +12,8 @@ const SHOWCASE = [
   { title: 'Would You Rather?', desc: 'Reveal together, see your match.', theme: { emoji: '🤔', from: '#F472B6', to: '#F59E0B' } },
   { title: 'Truth or Dare', desc: 'Skip anything, always free.', theme: { emoji: '🎭', from: '#6D28D9', to: '#F472B6' } },
   { title: 'Couple Trivia', desc: 'Race the clock together.', theme: { emoji: '🧩', from: '#22C55E', to: '#8B5CF6' } },
-  { title: 'Memory Lane', desc: 'Relive your story.', theme: { emoji: '📸', from: '#F472B6', to: '#6D28D9' } },
-  { title: 'This or That', desc: 'Rapid-fire preferences.', theme: { emoji: '⚡', from: '#F59E0B', to: '#F472B6' } },
+  { title: 'Pili-a Ta! 🌴', desc: 'Would You Rather, Bisaya style.', theme: { emoji: '🏝️', from: '#F59E0B', to: '#DC2626' } },
+  { title: 'Tanong: Pinoy Trivia', desc: 'Visayas, food & kultura.', theme: { emoji: '🌴', from: '#2563EB', to: '#F59E0B' } },
   { title: 'Deep Talk', desc: 'Questions that connect.', theme: { emoji: '🌊', from: '#6D28D9', to: '#8B5CF6' } },
   { title: 'Love Language Quiz', desc: 'Compare, then talk.', theme: { emoji: '🔮', from: '#F472B6', to: '#8B5CF6' } },
 ]
@@ -135,6 +135,45 @@ export default function Landing() {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      {/* BISAYA & PINOY */}
+      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <div className="grid items-center gap-8 md:grid-cols-2">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full bg-warning-soft px-4 py-1.5 text-sm font-extrabold text-warning-deep">🌴 Bisaya & Pinoy</p>
+            <h2 className="mt-3 text-3xl sm:text-4xl">Mga dula nga Bisaya-style</h2>
+            <p className="mt-3 text-lg text-ink-soft">
+              Lechon or adobo? Harana or love letter? Games in Bisaya, packed with Filipino food, festivals and kilig, with an <strong>English hint under every question</strong> so a partner who doesn't speak Bisaya can join the fun. Switch the app's labels to Bisaya with one tap.
+            </p>
+            <ul className="mt-5 space-y-2 text-ink-soft">
+              <li>🍚 Kani o Kana? · 🏝️ Pili-a Ta! · 📖 Unsa Ni? (Bisaya words)</li>
+              <li>🎭 Tinuod o Hagit · 💭 Pangutana sa Kasing-kasing · 📸 Handumanan</li>
+            </ul>
+          </div>
+          <div className="rounded-4xl border border-primary-100 bg-white p-6 shadow-card" aria-hidden>
+            <p className="text-center text-xs font-extrabold uppercase tracking-widest text-primary-600">Pili-a Ta! · Round 4</p>
+            <p className="mt-3 text-center text-xl font-extrabold leading-snug">Unsay imong pilion: candlelight dinner o kamayan sa baybayon?</p>
+            <p className="mt-2 text-center text-sm font-semibold italic text-ink-soft">💬 Candlelight dinner or kamayan (eating by hand) on the beach?</p>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-3xl border-2 border-primary-100 p-4 text-center"><div className="text-4xl">🕯️</div><div className="mt-1 text-sm font-bold">Candlelight dinner</div></div>
+              <div className="rounded-3xl border-2 border-primary-500 bg-primary-50 p-4 text-center"><div className="text-4xl">🤲</div><div className="mt-1 text-sm font-bold">Kamayan sa baybayon</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ADULTS ONLY */}
+      <section className="px-4 pb-6 sm:px-6">
+        <div className="mx-auto max-w-6xl rounded-4xl border border-rose-200 bg-rose-50 p-6 sm:p-8">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-rose-600 text-3xl shadow-glow" aria-hidden>🔥</span>
+            <div className="flex-1">
+              <h2 className="text-2xl">Init: for adult couples (18+)</h2>
+              <p className="mt-1 text-ink-soft">Flirty, playful and never explicit. Naughty truth or dare, spicy would-you-rathers and more, hidden until you opt in, and every single question can be skipped. Consent first, always.</p>
+            </div>
+          </div>
         </div>
       </section>
 

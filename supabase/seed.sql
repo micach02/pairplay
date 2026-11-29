@@ -21,7 +21,8 @@ insert into pairplay.game_categories (slug, name, description, icon, sort_order)
   ('flirty-questions',       'Flirty Questions',       'A little spark never hurt anyone.', '😉', 11),
   ('this-or-that',           'This or That',           'Snap decisions, big reveals.', '⚡', 12),
   ('personality-tests',      'Personality Tests',      'Playful self-reflection, together.', '🔮', 13),
-  ('future-together',        'Future Together',        'Dream out loud about what comes next.', '🚀', 14);
+  ('future-together',        'Future Together',        'Dream out loud about what comes next.', '🚀', 14)
+on conflict (slug) do nothing;
 
 -- ---------------------------------------------------------------------
 -- Games

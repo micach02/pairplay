@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
-import { Award, CalendarHeart, Flame, MessageCircleQuestion, Play, Target, Trophy } from 'lucide-react'
+import { Award, CalendarHeart, Check, Flame, MessageCircleQuestion, Play, Target, Trophy, X } from 'lucide-react'
 import Avatar from '@/components/common/Avatar'
 import Button from '@/components/common/Button'
 import GameArt from '@/components/games/GameArt'
-import { Badge, Card, EmptyState, Skeleton } from '@/components/common/Display'
+import { Badge, Card, EmptyState, ProgressBar, Skeleton } from '@/components/common/Display'
 import { relativeDay } from '@/utils/milestones'
 import { timeAgo } from '@/utils/dates'
 import { cn } from '@/utils/cn'
@@ -281,6 +281,38 @@ export function ActivityFeed({ history, challengeHistory, milestones }) {
       ) : (
         <p className="text-sm text-ink-soft">Your shared activity will appear here.</p>
       )}
+    </Card>
+  )
+}
+
+/** First-run checklist: the shortest path to a first game night. */
+export function GettingStarted({ steps, onDismiss }) {
+  const done = steps.filter((s) => s.done).length
+  const next = steps.find((s) => !s.done)
+  return (
+    <Card className="border-primary-200 bg-white">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl">Getting started <span aria-hidden>🌱</span></h2>
+          <p className="text-sm text-ink-soft">{done} of {steps.length} done. Four small steps to your first game night.</p>
+        </div>
+        <button onClick={onDismiss} aria-label="Hide getting started" className="rounded-xl p-2 text-ink-soft hover:bg-primary-50"><X className="h-4 w-4" /></button>
+      </div>
+      <ProgressBar value={done} max={steps.length} label="Getting started progress" className="mt-3" />
+      <ol className="mt-4 grid gap-2 sm:grid-cols-2">
+        {steps.map((s) => (
+          <li key={s.label} className={`flex items-center gap-3 rounded-2xl p-3 ${s.done ? 'bg-success-soft/60' : s === next ? 'bg-primary-50 ring-2 ring-primary-200' : 'bg-canvas'}`}>
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${s.done ? 'bg-success text-white' : 'bg-white text-primary-700 shadow-soft'}`} aria-hidden>
+              {s.done ? <Check className="h-4 w-4" /> : steps.indexOf(s) + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={`text-sm font-extrabold ${s.done ? 'text-success-deep line-through decoration-success/40' : ''}`}>{s.label}</p>
+              {!s.done && <p className="text-xs text-ink-soft">{s.hint}</p>}
+            </div>
+            {!s.done && <Link to={s.to} className="shrink-0 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-primary-700 shadow-soft hover:bg-primary-50">{s.cta}</Link>}
+          </li>
+        ))}
+      </ol>
     </Card>
   )
 }

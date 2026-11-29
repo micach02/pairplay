@@ -27,7 +27,7 @@ export const adminDeleteCategory = async (id) => unwrap(await db().from('game_ca
 export async function adminListQuestions({ gameId, search = '', limit = 200 }) {
   let q = db()
     .from('game_questions')
-    .select('id, game_id, category, prompt, question_type, difficulty, points, is_active, game_question_options(id, label, emoji, tag, position), game_question_keys(correct_option_id, correct_text)')
+    .select('id, game_id, category, prompt, hint, question_type, difficulty, points, is_active, game_question_options(id, label, emoji, tag, position), game_question_keys(correct_option_id, correct_text)')
     .is('couple_id', null)
     .order('created_at', { ascending: false })
     .limit(limit)
@@ -42,6 +42,7 @@ export async function adminSaveQuestion(question) {
     game_id: question.game_id,
     category: question.category || null,
     prompt: question.prompt,
+    hint: question.hint?.trim() || null,
     question_type: question.question_type,
     difficulty: question.difficulty,
     points: Number(question.points) || 0,

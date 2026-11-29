@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import { ToastProvider } from '@/contexts/ToastContext'
+import { PrefsProvider } from '@/contexts/PrefsContext'
 import { AuthProvider, useAuth } from '@/contexts/AuthContext'
 import { AuthOptionalContext } from '@/contexts/AuthOptional'
 import { isSupabaseConfigured } from '@/services/supabase/client'
@@ -48,6 +49,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
+       <PrefsProvider>
         <ToastProvider>
           <BrowserRouter basename={basePath() || undefined}>
             {isSupabaseConfigured ? (
@@ -61,6 +63,7 @@ export default function App() {
             )}
           </BrowserRouter>
         </ToastProvider>
+       </PrefsProvider>
       </MotionConfig>
     </ErrorBoundary>
   )

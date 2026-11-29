@@ -4,6 +4,7 @@ import { Check, Send } from 'lucide-react'
 import Button from '@/components/common/Button'
 import { Textarea } from '@/components/common/Input'
 import StickyAction from '@/components/multiplayer/StickyAction'
+import { useT } from '@/contexts/PrefsContext'
 import { playSound } from '@/utils/sound'
 import { cn } from '@/utils/cn'
 
@@ -46,7 +47,8 @@ export function OptionCard({ option, selected, state, onClick, disabled, big = f
 }
 
 /** Pick one option, then lock it in (prevents accidental taps). */
-export function ChoiceAnswer({ options, onSubmit, busy, lockLabel = 'Lock in my answer' }) {
+export function ChoiceAnswer({ options, onSubmit, busy, lockLabel }) {
+  const t = useT()
   const [selected, setSelected] = useState(null)
   useEffect(() => {
     setSelected(null)
@@ -71,14 +73,15 @@ export function ChoiceAnswer({ options, onSubmit, busy, lockLabel = 'Lock in my 
       </div>
       <StickyAction>
         <Button size="lg" full variant="love" icon={Send} disabled={!selected} loading={busy} onClick={() => selected && onSubmit({ optionId: selected })}>
-          {lockLabel}
+          {lockLabel ?? t('room.lockIn')}
         </Button>
       </StickyAction>
     </div>
   )
 }
 
-export function TextAnswer({ onSubmit, busy, placeholder = 'Type your answer…', label = 'Your answer', lockLabel = 'Lock in my answer' }) {
+export function TextAnswer({ onSubmit, busy, placeholder = 'Type your answer…', label = 'Your answer', lockLabel }) {
+  const t = useT()
   const [text, setText] = useState('')
   const ready = text.trim().length > 0
   return (
@@ -105,7 +108,7 @@ export function TextAnswer({ onSubmit, busy, placeholder = 'Type your answer…'
       />
       <StickyAction>
         <Button type="submit" size="lg" full variant="love" icon={Send} disabled={!ready} loading={busy}>
-          {lockLabel}
+          {lockLabel ?? t('room.lockIn')}
         </Button>
       </StickyAction>
     </form>

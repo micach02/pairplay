@@ -20,7 +20,7 @@ export default async function appScenarios({ backend, PORT, openDevice, wait, cl
   await scenario('Every page renders without crashing (connected couple)', async () => {
     const Z = await openDevice(zoe, { name: 'Zoe' })
     const routes = [
-      ['/dashboard', 'Featured games'], ['/games', '10 games'], ['/games/would-you-rather', 'How to play'], ['/games/love-language-quiz', 'self-reflection'],
+      ['/dashboard', 'Featured games'], ['/games', 'All games'], ['/games/would-you-rather', 'How to play'], ['/games/love-language-quiz', 'self-reflection'],
       ['/games/couple-challenges', 'Open challenges'], ['/pair', 'Couple details'], ['/daily', 'One question a day'], ['/challenges', 'Couple challenges'], ['/notes', 'Love notes'],
       ['/memories', 'Our memories'], ['/calendar', 'Our calendar'], ['/favorites', 'Favorites'], ['/notifications', 'Notifications'], ['/profile', 'Your profile'],
       ['/settings', 'Delete my account'], ['/', 'one playground'], ['/about', 'About PairPlay'], ['/how-it-works', 'How PairPlay works'], ['/privacy', 'Privacy Policy'],
@@ -47,7 +47,7 @@ export default async function appScenarios({ backend, PORT, openDevice, wait, cl
     if (overflow) throw new Error('dashboard scrolls horizontally on mobile')
     await shot(Z, '21-dashboard-mobile')
     await Z.page.goto(`${base}/games`)
-    await wait(Z.page, '10 games')
+    await wait(Z.page, 'All games')
     const overflow2 = await Z.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     if (overflow2) throw new Error('games library scrolls horizontally on mobile')
     await shot(Z, '22-games-mobile')
@@ -59,7 +59,7 @@ export default async function appScenarios({ backend, PORT, openDevice, wait, cl
     const Z = await openDevice(zoe, { name: 'Zoe-nav' })
     await Z.page.goto(`${base}/dashboard`)
     await wait(Z.page, 'Featured games')
-    const hops = [['/games', '10 games'], ['/daily', 'One question a day'], ['/challenges', 'Couple challenges'], ['/notes', 'Love notes'], ['/memories', 'Our memories'],
+    const hops = [['/games', 'All games'], ['/daily', 'One question a day'], ['/challenges', 'Couple challenges'], ['/notes', 'Love notes'], ['/memories', 'Our memories'],
       ['/calendar', 'Our calendar'], ['/favorites', 'Favorites'], ['/notifications', 'Notifications'], ['/settings', 'Delete my account'], ['/dashboard', 'Featured games']]
     for (const [href, text] of hops) {
       await Z.page.evaluate((h) => document.querySelector(`aside a[href="${h}"], header a[href="${h}"]`)?.click(), href)
@@ -72,7 +72,7 @@ export default async function appScenarios({ backend, PORT, openDevice, wait, cl
     await click(Z.page, 'History')
     await click(Z.page, 'All')
     await Z.page.evaluate(() => document.querySelector('aside a[href="/games"]').click())
-    await wait(Z.page, '10 games')
+    await wait(Z.page, 'All games')
     // Games -> a game -> a room, all client-side
     await Z.page.evaluate(() => document.querySelector('a[href="/games/this-or-that"]').click())
     await wait(Z.page, 'How to play')
@@ -87,15 +87,20 @@ export default async function appScenarios({ backend, PORT, openDevice, wait, cl
   // ---------------------------------------------------------------- library
   await scenario('Games library: search, filters, favorites and categories work', async () => {
     const Z = await openDevice(zoe, { name: 'Zoe' })
+    await Z.page.goto(`${base}/games?sort=title`)
+    await wait(Z.page, '17 games')                                          // 21 games minus the 4 adults-only ones (hidden by default)
+    const total = await Z.page.$$eval('article', (a) => a.length)
     await Z.page.goto(`${base}/games`)
-    await wait(Z.page, '10 games')
-    await Z.page.type('input[type=search]', 'trivia')
+    await wait(Z.page, 'All games')
+    await Z.page.type('input[type=search]', 'couple trivia')
     await wait(Z.page, '1 game')
-    await Z.page.evaluate(() => { const i = document.querySelector('input[type=search]'); i.value = ''; })
     await Z.page.goto(`${base}/games?filter=romantic`)
     await wait(Z.page, ' games')
     const n = await Z.page.$$eval('article', (a) => a.length)
-    if (!(n > 0 && n < 10)) throw new Error(`romantic filter should narrow the list, got ${n}`)
+    if (!(n > 0 && n < total)) throw new Error(`romantic filter should narrow ${total} games, got ${n}`)
+    await Z.page.goto(`${base}/games?filter=bisaya`)
+    await wait(Z.page, 'Pili-a Ta')
+    await wait(Z.page, 'Pinoy Trivia')
     await Z.page.goto(`${base}/games?filter=favorites`)
     await wait(Z.page, 'No favorites yet')
     await Z.page.goto(`${base}/games?category=deep-conversations`)

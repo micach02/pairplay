@@ -7,6 +7,7 @@ export const FILTERS = [
   { value: 'romantic', label: 'Romantic' },
   { value: 'funny', label: 'Funny' },
   { value: 'deep', label: 'Deep conversations' },
+  { value: 'bisaya', label: 'Bisaya & Pinoy 🌴' },
   { value: 'favorites', label: 'Favorites' },
 ]
 
@@ -34,6 +35,8 @@ export function matchesFilter(game, filter, favoriteSet) {
     case 'romantic':
     case 'funny':
     case 'deep':
+    case 'bisaya':
+    case 'naughty':
       return (game.tags || []).includes(filter)
     case 'favorites':
       return favoriteSet.has(game.id)
@@ -68,3 +71,7 @@ export function sortGames(games, sort) {
       return list.sort((a, b) => Number(b.is_featured) - Number(a.is_featured) || a.sort_order - b.sort_order)
   }
 }
+
+/** Adults-only games (flirty, never explicit). */
+export const isNaughty = (game) => (game.tags || []).includes('naughty')
+export const isBisaya = (game) => (game.tags || []).includes('bisaya')

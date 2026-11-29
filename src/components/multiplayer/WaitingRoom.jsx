@@ -5,6 +5,7 @@ import Button from '@/components/common/Button'
 import CopyButton, { ShareButton } from '@/components/common/CopyButton'
 import { Badge, Card } from '@/components/common/Display'
 import { isPlayerOnline } from '@/components/multiplayer/RoomChrome'
+import { useT } from '@/contexts/PrefsContext'
 import { siteUrl } from '@/utils/env'
 import { prettyCode, roomUrl } from '@/utils/codes'
 import { cn } from '@/utils/cn'
@@ -49,6 +50,7 @@ function PlayerSlot({ player, online, isHost, me }) {
 }
 
 export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
+  const t = useT()
   const { room, game, players, together, isHost, myPlayers } = d
   const url = roomUrl(siteUrl(), room.code)
   const [p1, p2] = players
@@ -61,7 +63,7 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
       <div className="text-center">
-        <p className="text-sm font-extrabold uppercase tracking-wider text-primary-600">{together ? 'Together mode' : 'Waiting room'}</p>
+        <p className="text-sm font-extrabold uppercase tracking-wider text-primary-600">{together ? 'Together mode' : t('room.waiting')}</p>
         <h1 className="mt-1 text-3xl">
           <span aria-hidden>{game.theme?.emoji}</span> {game.title}
         </h1>
@@ -90,6 +92,12 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
         </Card>
       )}
 
+      {(game.tags || []).includes('naughty') && (
+        <p role="note" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
+          🔥 Adults-only game (18+). Flirty and playful, never explicit. Either of you can skip anything, any time.
+        </p>
+      )}
+
       <section aria-label="Players" className="space-y-3">
         <h2 className="flex items-center gap-2 text-lg">
           <Users className="h-5 w-5 text-primary-600" aria-hidden /> Players ({players.length}/2)
@@ -102,7 +110,7 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
         {isHost ? (
           <>
             <Button size="lg" variant="love" full icon={Play} disabled={!canStart} loading={busy} onClick={actions.start}>
-              Start game
+              {t('room.start')}
             </Button>
             {!canStart && !together && (
               <p className="text-center text-sm font-semibold text-ink-soft" role="status">
@@ -113,7 +121,7 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
         ) : (
           <>
             <Button size="lg" variant={myPlayer?.is_ready ? 'secondary' : 'love'} full icon={Check} loading={busy} onClick={() => actions.setReady(!myPlayer?.is_ready)}>
-              {myPlayer?.is_ready ? "I'm ready ✓ (tap to undo)" : "I'm ready!"}
+              {myPlayer?.is_ready ? "I'm ready ✓ (tap to undo)" : t('room.ready')}
             </Button>
             <p className="text-center text-sm font-semibold text-ink-soft" role="status">
               {myPlayer?.is_ready ? 'Waiting for the host to start…' : 'Tap Ready so the host can begin.'}
