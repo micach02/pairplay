@@ -6,6 +6,7 @@ import packScenarios from './scenarios/pack.mjs'
 import occasionScenarios from './scenarios/occasions.mjs'
 import memoryScenarios from './scenarios/memories.mjs'
 import redesignScenarios from './scenarios/redesign.mjs'
+import chatScenarios from './scenarios/chat.mjs'
 
 const kit = await createKit()
 let failed = 1
@@ -22,6 +23,8 @@ try {
   await memoryScenarios(kit)
   console.log('\nPage revamp: home, daily, calendar, notifications, settings, profile, couple')
   await redesignScenarios(kit)
+  console.log('\nIn-game chat')
+  await chatScenarios(kit)
 } catch (e) {
   kit.fail('harness', e)
 } finally {

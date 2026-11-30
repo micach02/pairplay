@@ -8,7 +8,10 @@ import WaitingRoom from '@/components/multiplayer/WaitingRoom'
 import RoundStage from '@/components/multiplayer/RoundStage'
 import ResultsView from '@/components/games/ResultsView'
 import { ConnectionBadge, FloatingReactions, ReactionBar } from '@/components/multiplayer/RoomChrome'
+import RoomChat, { ChatButton } from '@/components/multiplayer/RoomChat'
 import { useRoom } from '@/hooks/useRoom'
+import { useRoomChat } from '@/hooks/useRoomChat'
+import { useAuth } from '@/contexts/AuthContext'
 import { useDocumentTitle } from '@/hooks/useMisc'
 import { useSettings } from '@/contexts/SettingsContext'
 import { useToast } from '@/contexts/ToastContext'
@@ -68,6 +71,13 @@ function RoomProblem({ message, title = "Can't open this room" }) {
 function RoomView({ roomId }) {
   const rt = useRoom(roomId)
   const { d, state, loading, fatal, connection, onlineIds, reactions } = rt
+  const { user } = useAuth()
+  const [chatOpen, setChatOpen] = useState(false)
+  // chat is for two devices: not for Together mode (one shared phone) and not once the room is closed
+  const chatOn = Boolean(d) && !d.together && !['abandoned', 'expired'].includes(d.room.status)
+  const chat = useRoomChat({ roomId, userId: user?.id, tick: rt.chatTick, connection, open: chatOpen, enabled: chatOn })
+  const chatPartner = d?.players.find((p) => p.controller_id !== d.me && !p.is_guest)
+  const showChat = chatOn && chat.available && Boolean(chatPartner)
   const { settings, update } = useSettings()
   const toast = useToast()
   const navigate = useNavigate()
@@ -114,6 +124,7 @@ function RoomView({ roomId }) {
             <span aria-hidden>{game.theme?.emoji}</span> {game.title}
           </p>
           <div className="flex items-center gap-1.5">
+            {showChat && <ChatButton unread={chat.unread} onClick={() => setChatOpen(true)} />}
             <button
               onClick={() => update({ sound_effects: !settings.sound_effects }).catch(() => {})}
               aria-pressed={settings.sound_effects}
@@ -152,6 +163,16 @@ function RoomView({ roomId }) {
         </div>
       )}
       <FloatingReactions reactions={reactions} me={d.me} />
+      {showChat && (
+        <RoomChat
+          chat={chat}
+          me={user?.id}
+          partner={{ ...chatPartner, online: onlineIds.includes(chatPartner.user_id) }}
+          open={chatOpen}
+          onOpen={() => setChatOpen(true)}
+          onClose={() => setChatOpen(false)}
+        />
+      )}
 
       <ConfirmDialog
         open={leaving}

@@ -26,6 +26,7 @@ export function useRoom(roomId) {
   const [onlineIds, setOnlineIds] = useState([])
   const [reactions, setReactions] = useState([])
   const [busy, setBusy] = useState(false)
+  const [chatTick, setChatTick] = useState(0)            // bumps when a chat message is stored (see useRoomChat)
 
   const channelRef = useRef(null)
   const seqRef = useRef({ issued: 0, applied: 0 })
@@ -66,7 +67,7 @@ export function useRoom(roomId) {
 
     const ch = rooms.openRoomChannel(roomId, {
       presenceMeta: { userId: user.id, name: shownName(profile) },
-      onChange: scheduleRefresh,
+      onChange: (table) => (table === 'room_messages' ? setChatTick((n) => n + 1) : scheduleRefresh()),
       onPresence: setOnlineIds,
       onStatus: (status) => {
         if (status === 'SUBSCRIBED') {
@@ -158,6 +159,7 @@ export function useRoom(roomId) {
     busy,
     onlineIds,
     reactions,
+    chatTick,
     serverOffsetMs: offsetRef.current,
     actions,
   }

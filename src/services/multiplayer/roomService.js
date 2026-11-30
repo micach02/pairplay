@@ -31,6 +31,8 @@ export const skipRound = (roundId) => rpc('skip_round', { p_round_id: roundId })
 export const resolveTimeout = (roundId) => rpc('resolve_timeout', { p_round_id: roundId })
 export const advanceRound = (roomId, fromRound) => rpc('advance_round', { p_room_id: roomId, p_from_round_no: fromRound })
 export const truthDarePick = (roundId, kind) => rpc('td_pick', { p_round_id: roundId, p_kind: kind })
+export const sendRoomMessage = (roomId, body) => rpc('send_room_message', { p_room_id: roomId, p_body: body })
+export const listRoomMessages = (roomId, limit = 100) => rpc('list_room_messages', { p_room_id: roomId, p_limit: limit })
 export const truthDareRespond = (roundId, action) => rpc('td_respond', { p_round_id: roundId, p_action: action })
 
 /**
@@ -38,6 +40,7 @@ export const truthDareRespond = (roundId, action) => rpc('td_respond', { p_round
  *  - postgres_changes on the game tables (the source of truth; we re-fetch the snapshot)
  *  - presence (who is online)
  *  - broadcast (ephemeral emoji reactions)
+ *  - chat messages arrive as postgres_changes on room_messages (stored, so a refreshed device still has them)
  * Private channel: authorised by RLS on realtime.messages (see migration 7).
  */
 export function openRoomChannel(roomId, { onChange, onPresence, onReaction, onStatus, presenceMeta }) {
@@ -49,6 +52,7 @@ export function openRoomChannel(roomId, { onChange, onPresence, onReaction, onSt
     ['game_players', `room_id=eq.${roomId}`],
     ['game_rounds', `room_id=eq.${roomId}`],
     ['game_scores', `room_id=eq.${roomId}`],
+    ['room_messages', `room_id=eq.${roomId}`],             // in-game chat (needs migration 13; harmless without it)
   ]
   for (const [table, filter] of tables) {
     channel.on('postgres_changes', { event: '*', schema: 'pairplay', table, filter }, () => onChange?.(table))
