@@ -47,6 +47,8 @@ export const profileSchema = z.object({
 export const coupleSchema = z.object({
   name: z.string().trim().min(1, 'Give your couple space a name').max(60),
   anniversary: z.string().optional().or(z.literal('')),
+  motto: z.string().trim().max(120, 'Max 120 characters').optional().or(z.literal('')),
+  cover: z.enum(['sunset', 'ocean', 'forest', 'lavender', 'midnight', 'rose']).optional(),
 })
 
 export const customQuestionSchema = z.object({

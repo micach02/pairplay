@@ -2,25 +2,25 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CalendarClock, CalendarHeart, Gamepad2, Image as ImageIcon, Link2, Mail, MessageCircleQuestion, RefreshCw, Target, Unlink, UserPlus, Users, XCircle } from 'lucide-react'
-import Avatar, { AvatarPair } from '@/components/common/Avatar'
+import { Check, Gamepad2, Link2, RefreshCw, Send, UserPen, UserPlus, XCircle } from 'lucide-react'
+import { AvatarPair } from '@/components/common/Avatar'
 import Button from '@/components/common/Button'
 import CopyButton, { ShareButton } from '@/components/common/CopyButton'
 import Input from '@/components/common/Input'
 import { Badge, Card } from '@/components/common/Display'
-import Hero, { HeroChip } from '@/components/common/Hero'
+import ConnectedSpace from '@/components/couple/ConnectedSpace'
 import { ConfirmDialog } from '@/components/common/Modal'
 import { useCouple, statusLabel } from '@/contexts/CoupleContext'
-import { shownName } from '@/contexts/AuthContext'
+import { shownName, useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { updateCouple } from '@/services/couples/coupleService'
-import { eraseAllMemoryFiles } from '@/services/storage/memoryService'
 import { coupleSchema } from '@/utils/validation'
 import { extractCode, inviteUrl, isValidInviteCode, prettyCode } from '@/utils/codes'
 import { siteUrl } from '@/utils/env'
-import { daysTogether, dayjs, formatDate } from '@/utils/dates'
-import { nextAnniversary, nextMonthsary } from '@/utils/calendar'
+import { dayjs } from '@/utils/dates'
+import { shareLinks } from '@/utils/share'
 import { friendlyError } from '@/utils/errors'
+import { cn } from '@/utils/cn'
 
 function CreateCouple() {
   const couple = useCouple()
@@ -89,14 +89,41 @@ function JoinWithCode() {
   )
 }
 
+const STEPS = ['Space created', 'Invitation sent', 'Connected']
+
+/** Where you are in the three steps: created, invitation sent, connected. */
+function Steps({ current }) {
+  return (
+    <ol className="flex items-center" aria-label="Progress">
+      {STEPS.map((label, i) => {
+        const done = i < current
+        const now = i === current
+        return (
+          <li key={label} className={cn('flex items-center', i > 0 && 'flex-1')} aria-current={now ? 'step' : undefined}>
+            {i > 0 && <span className={cn('mx-1 h-0.5 flex-1 rounded-full', done || now ? 'bg-white/70' : 'bg-white/25')} aria-hidden />}
+            <span className="flex flex-col items-center gap-1 text-center">
+              <span className={cn('flex h-8 w-8 items-center justify-center rounded-full text-sm font-extrabold', done ? 'bg-white text-primary-700' : now ? 'bg-white/25 ring-2 ring-white' : 'bg-white/15 text-white/70')}>
+                {done ? <Check className="h-4 w-4" aria-hidden /> : i + 1}
+              </span>
+              <span className={cn('text-[0.65rem] font-bold leading-tight sm:text-xs', !done && !now && 'text-white/70')}>{label}</span>
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
 function InvitePanel() {
   const { couple, newInvitation, unlink, status } = useCouple()
+  const { profile } = useAuth()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const inv = couple.invitation
   const url = inv ? inviteUrl(siteUrl(), inv.code) : ''
+  const who = shownName(profile)
 
   const regenerate = async () => {
     setBusy(true)
@@ -125,49 +152,87 @@ function InvitePanel() {
   }
 
   return (
-    <Card className="overflow-hidden !p-0">
-      <div className="bg-brand-gradient p-6 text-white sm:p-8">
-        <Badge tone="white">{statusLabel(status)}</Badge>
-        <h2 className="mt-3 text-2xl">Invite your partner</h2>
-        <p className="mt-1 text-white/85">Share this once. It works for one person and expires in 48 hours.</p>
-      </div>
-      <div className="space-y-4 p-6 sm:p-8">
-        {inv ? (
-          <>
+    <div className="mx-auto max-w-2xl space-y-5">
+      <Card className="overflow-hidden !p-0">
+        <div className="bg-brand-gradient p-6 text-white sm:p-8">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <Badge tone="white">{statusLabel(status)}</Badge>
+              <h2 className="mt-3 text-2xl">Invite your partner</h2>
+              <p className="mt-1 text-white/85">{couple.name} is ready. Share this once: it works for one person and expires in 48 hours.</p>
+            </div>
+            <AvatarPair size="md" a={{ name: who, src: profile?.avatar_url }} b={null} className="hidden shrink-0 sm:flex" />
+          </div>
+          <div className="mt-5"><Steps current={1} /></div>
+        </div>
+        <div className="space-y-4 p-6 sm:p-8">
+          {inv ? (
+            <>
+              <div className="text-center">
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-soft">Invitation code</p>
+                <p className="mt-1 text-4xl font-extrabold tracking-[0.18em] text-primary-700" aria-label={`Code ${inv.code.split('').join(' ')}`}>
+                  {prettyCode(inv.code)}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-ink-soft">Expires {dayjs(inv.expires_at).fromNow()}</p>
+              </div>
+              <div className="break-all rounded-2xl bg-canvas p-3 text-center text-sm font-semibold text-ink-soft">{url}</div>
+              <div className="flex flex-wrap justify-center gap-2">
+                <CopyButton text={url} label="Copy link" variant="primary" />
+                <CopyButton text={inv.code} label="Copy code" />
+                <ShareButton title="Join me on PairPlay" text="I'd love to play together on PairPlay 💜" url={url} />
+              </div>
+              <div>
+                <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-ink-soft"><Send className="h-3.5 w-3.5" aria-hidden /> Send it with</p>
+                <ul className="flex flex-wrap justify-center gap-2" aria-label="Send the invitation with">
+                  {shareLinks(url, `${who} invited you to PairPlay 💜`).map((l) => (
+                    <li key={l.key}>
+                      <a href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-primary-200 bg-white px-4 text-sm font-bold text-primary-700 hover:bg-primary-50">
+                        {l.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex justify-center">
+                <Button variant="ghost" size="sm" icon={RefreshCw} loading={busy} onClick={regenerate}>
+                  Make a new code (cancels this one)
+                </Button>
+              </div>
+            </>
+          ) : (
             <div className="text-center">
-              <p className="text-xs font-bold uppercase tracking-widest text-ink-soft">Invitation code</p>
-              <p className="mt-1 text-4xl font-extrabold tracking-[0.18em] text-primary-700" aria-label={`Code ${inv.code.split('').join(' ')}`}>
-                {prettyCode(inv.code)}
-              </p>
-              <p className="mt-1 text-xs font-semibold text-ink-soft">Expires {dayjs(inv.expires_at).fromNow()}</p>
-            </div>
-            <div className="break-all rounded-2xl bg-canvas p-3 text-center text-sm font-semibold text-ink-soft">{url}</div>
-            <div className="flex flex-wrap justify-center gap-2">
-              <CopyButton text={url} label="Copy link" variant="primary" />
-              <CopyButton text={inv.code} label="Copy code" />
-              <ShareButton title="Join me on PairPlay" text="I'd love to play together on PairPlay 💜" url={url} />
-            </div>
-            <div className="flex justify-center">
-              <Button variant="ghost" size="sm" icon={RefreshCw} loading={busy} onClick={regenerate}>
-                Make a new code (cancels this one)
+              <p className="font-semibold text-ink-soft">Your last invitation expired or was cancelled.</p>
+              <Button className="mt-4" variant="love" icon={RefreshCw} loading={busy} onClick={regenerate}>
+                Create a new invitation
               </Button>
             </div>
-          </>
-        ) : (
-          <div className="text-center">
-            <p className="font-semibold text-ink-soft">Your last invitation expired or was cancelled.</p>
-            <Button className="mt-4" variant="love" icon={RefreshCw} loading={busy} onClick={regenerate}>
-              Create a new invitation
-            </Button>
-          </div>
-        )}
-        <div className="flex justify-center border-t border-primary-100 pt-4">
+          )}
+          <p className="text-center text-xs text-ink-soft">This page updates by itself the moment your partner joins.</p>
+        </div>
+      </Card>
+
+      <Card aria-label="While you wait">
+        <h3 className="text-lg">While you wait</h3>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          <li>
+            <Link to="/profile/edit" className="flex h-full items-center gap-3 rounded-2xl bg-canvas p-3 hover:bg-primary-50">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary-600 shadow-soft"><UserPen className="h-5 w-5" aria-hidden /></span>
+              <span><span className="block font-extrabold">Make your profile yours</span><span className="block text-xs font-semibold text-ink-soft">A photo and a bio your partner will see first.</span></span>
+            </Link>
+          </li>
+          <li>
+            <Link to="/games" className="flex h-full items-center gap-3 rounded-2xl bg-canvas p-3 hover:bg-primary-50">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary-600 shadow-soft"><Gamepad2 className="h-5 w-5" aria-hidden /></span>
+              <span><span className="block font-extrabold">Try a game on this phone</span><span className="block text-xs font-semibold text-ink-soft">Together mode needs no account for the other person.</span></span>
+            </Link>
+          </li>
+        </ul>
+        <div className="mt-4 flex justify-center border-t border-primary-100 pt-4">
           <Button variant="dangerSoft" size="sm" icon={XCircle} onClick={() => setConfirmCancel(true)}>
             Cancel invitation
           </Button>
         </div>
-        <p className="text-center text-xs text-ink-soft">This page updates automatically when your partner joins.</p>
-      </div>
+      </Card>
 
       <ConfirmDialog
         open={confirmCancel}
@@ -180,173 +245,37 @@ function InvitePanel() {
         confirmLabel="Yes, cancel it"
         cancelLabel="Keep it"
       />
-    </Card>
-  )
-}
-
-function ConnectedPanel() {
-  const { couple, partner, me, partnerOnline, refresh, unlink } = useCouple()
-  const toast = useToast()
-  const navigate = useNavigate()
-  const [confirm, setConfirm] = useState(false)
-  const [erase, setErase] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm({ resolver: zodResolver(coupleSchema), defaultValues: { name: couple.name, anniversary: couple.anniversary || '' } })
-
-  const days = daysTogether(couple.anniversary)
-  const nextMs = nextMonthsary(couple.anniversary)
-  const nextAnn = nextAnniversary(couple.anniversary)
-
-  const save = async (v) => {
-    try {
-      await updateCouple(couple.id, { name: v.name, anniversary: v.anniversary || null })
-      await refresh()
-      toast.success('Saved.')
-    } catch (e) {
-      toast.error(friendlyError(e))
-    }
-  }
-
-  const doUnlink = async () => {
-    setBusy(true)
-    try {
-      if (erase) await eraseAllMemoryFiles(couple.id)
-      await unlink(erase)
-      toast.success('You are unlinked. Your personal account is unchanged.')
-      setConfirm(false)
-      navigate('/pair')
-    } catch (e) {
-      toast.error(friendlyError(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="space-y-5">
-      <Hero
-        eyebrow="Your couple space"
-        title={couple.name}
-        subtitle={`${shownName(me)} & ${shownName(partner)} · ${partnerOnline ? `${shownName(partner)} is online 🟢` : `${shownName(partner)} is offline`}`}
-        aside={
-          <AvatarPair
-            size="lg"
-            a={{ name: shownName(me), src: me?.avatar_url, online: true }}
-            b={{ name: shownName(partner), src: partner?.avatar_url, online: partnerOnline }}
-          />
-        }
-      >
-        {days !== null && days >= 0 && (
-          <HeroChip icon={CalendarHeart}>{days.toLocaleString()} days together · since {formatDate(couple.anniversary)}</HeroChip>
-        )}
-        {nextMs && <HeroChip icon={CalendarClock}>{nextMs.n}-month monthsary {nextMs.left === 0 ? 'today' : `in ${nextMs.left} day${nextMs.left === 1 ? '' : 's'}`}</HeroChip>}
-      </Hero>
-
-      {couple.anniversary ? (
-        <ul className="grid grid-cols-3 gap-3" aria-label="Together in numbers">
-          {[
-            [days !== null && days >= 0 ? days.toLocaleString() : '-', 'days together'],
-            [nextMs ? (nextMs.left === 0 ? 'Today' : `${nextMs.left}d`) : '-', nextMs ? `to the ${nextMs.n}-month monthsary` : 'next monthsary'],
-            [nextAnn ? (nextAnn.left === 0 ? 'Today' : `${nextAnn.left}d`) : '-', nextAnn && nextAnn.years >= 1 ? `to your ${nextAnn.years}-year anniversary` : 'to your anniversary'],
-          ].map(([big, label]) => (
-            <li key={label} className="rounded-3xl bg-white p-4 text-center shadow-soft">
-              <p className="text-2xl font-extrabold tabular-nums text-primary-700 sm:text-3xl">{big}</p>
-              <p className="mt-0.5 text-xs font-bold leading-tight text-ink-soft">{label}</p>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Card className="bg-soft-gradient">
-          <p className="text-sm font-semibold">Add the date you got together below to see your days together and every monthsary and anniversary on the calendar.</p>
-        </Card>
-      )}
-
-      <nav aria-label="Shared space shortcuts" className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-        {[
-          [MessageCircleQuestion, 'Daily', '/daily'], [Mail, 'Notes', '/notes'], [ImageIcon, 'Memories', '/memories'],
-          [CalendarHeart, 'Calendar', '/calendar'], [Target, 'Challenges', '/challenges'], [Gamepad2, 'Play', '/games'],
-        ].map(([Icon, label, to]) => (
-          <Link key={to} to={to} className="flex flex-col items-center gap-1.5 rounded-2xl bg-white p-3 text-center text-xs font-extrabold text-ink shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-card">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600"><Icon className="h-5 w-5" aria-hidden /></span>
-            {label}
-          </Link>
-        ))}
-      </nav>
-
-      <Card>
-        <h3 className="text-lg">Couple details</h3>
-        <form onSubmit={handleSubmit(save)} className="mt-3 grid gap-3 sm:grid-cols-2" noValidate>
-          <Input label="Couple name" error={errors.name?.message} {...register('name')} />
-          <Input label="Anniversary" type="date" max={dayjs().format('YYYY-MM-DD')} {...register('anniversary')} />
-          <div className="sm:col-span-2">
-            <Button type="submit" size="sm" loading={isSubmitting} disabled={!isDirty}>
-              Save changes
-            </Button>
-          </div>
-        </form>
-      </Card>
-
-      <Card>
-        <h3 className="flex items-center gap-2 text-lg">
-          <Users className="h-5 w-5 text-primary-600" aria-hidden /> Members
-        </h3>
-        <ul className="mt-3 space-y-2">
-          {[me, partner].map((m) => (
-            <li key={m.id} className="flex items-center gap-3 rounded-2xl bg-canvas p-3">
-              <Avatar name={shownName(m)} src={m.avatar_url} size="md" online={m.id === me.id ? true : partnerOnline} />
-              <div className="flex-1">
-                <p className="font-extrabold">{shownName(m)}{m.id === me.id && <span className="ml-1 text-xs font-bold text-ink-soft">(you)</span>}</p>
-                <p className="text-xs font-semibold text-ink-soft">{m.role === 'owner' ? 'Created the space' : 'Joined by invitation'}</p>
-              </div>
-              <Link to={m.id === me.id ? '/profile' : '/profile/partner'} className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-primary-700 hover:bg-white">View profile</Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      <Card className="border-danger/20 bg-gradient-to-br from-danger-soft/30 to-white">
-        <h3 className="text-lg">Unlink</h3>
-        <p className="mt-1 text-sm text-ink-soft">
-          Ends the connection for both of you. Your accounts and personal settings stay exactly as they are. You can choose whether to erase shared data.
-        </p>
-        <Button className="mt-4" variant="dangerSoft" icon={Unlink} onClick={() => setConfirm(true)}>
-          Unlink from {shownName(partner)}
-        </Button>
-      </Card>
-
-      <ConfirmDialog
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        onConfirm={doUnlink}
-        loading={busy}
-        danger
-        title={`Unlink from ${shownName(partner)}?`}
-        description="Shared games, notes and memories will no longer be accessible to either of you unless you reconnect."
-        confirmLabel="Yes, unlink"
-      >
-        <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl bg-danger-soft/60 p-3 text-sm">
-          <input type="checkbox" checked={erase} onChange={(e) => setErase(e.target.checked)} className="mt-0.5 h-5 w-5 rounded border-danger/40 text-danger focus:ring-danger/30" />
-          <span>
-            <strong>Also permanently erase</strong> our shared love notes, memories (photos), daily answers, challenge history and custom questions. This can't be undone.
-          </span>
-        </label>
-      </ConfirmDialog>
     </div>
   )
 }
 
+const HOW = [
+  ['1', 'Create a private space', 'Name it, and add the day you got together if you like.'],
+  ['2', 'Send the invitation', 'One link or code, valid for one person, for 48 hours.'],
+  ['3', 'Play, write and remember', 'Games, a daily question, love notes, photos, a bucket list and more.'],
+]
+
 export default function PairingPanel() {
   const { status } = useCouple()
-  if (status === 'connected') return <ConnectedPanel />
+  if (status === 'connected') return <ConnectedSpace />
   if (status === 'invitation_pending') return <InvitePanel />
   return (
-    <div className="grid gap-5 md:grid-cols-2">
-      <CreateCouple />
-      <JoinWithCode />
+    <div className="mx-auto max-w-4xl space-y-6">
+      <ol className="grid gap-3 sm:grid-cols-3" aria-label="How it works">
+        {HOW.map(([n, title, text]) => (
+          <li key={n} className="flex items-start gap-3 rounded-3xl bg-white p-4 shadow-soft">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-love-gradient text-sm font-extrabold text-white" aria-hidden>{n}</span>
+            <div>
+              <p className="font-extrabold leading-tight">{title}</p>
+              <p className="mt-0.5 text-xs font-semibold text-ink-soft">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="grid gap-5 md:grid-cols-2">
+        <CreateCouple />
+        <JoinWithCode />
+      </div>
     </div>
   )
 }

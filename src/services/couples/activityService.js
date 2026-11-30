@@ -67,6 +67,12 @@ export const syncReminders = () => rpc('sync_reminders')
 export const fetchStreak = () => rpc('get_streak')
 export const refreshMilestones = () => rpc('refresh_milestones')
 
+// ---- Bucket list (migration 14) -----------------------------------------
+export const listBucketItems = () => rpc('list_bucket_items')
+export const addBucketItem = (title) => rpc('add_bucket_item', { p_title: title })
+export const setBucketItemDone = (id, done) => rpc('set_bucket_item_done', { p_id: id, p_done: done })
+export const deleteBucketItem = (id) => rpc('delete_bucket_item', { p_id: id })
+
 // ---- Notifications ----------------------------------------------------
 export async function fetchNotifications(limit = 50) {
   return unwrap(

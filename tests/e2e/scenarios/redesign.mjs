@@ -163,6 +163,7 @@ export default async function redesignScenarios({ backend, PORT, openDevice, wai
     // other ways in: the top-bar partner chip, the notes header avatar, the couple page
     await L.page.goto(`${base}/dashboard`)
     await wait(L.page, 'Featured games')
+    await L.page.waitForFunction(() => document.querySelector('a[aria-label^="Pairing status"]')?.getAttribute('href') === '/profile/partner', { timeout: 10000 }).catch(() => {})   // the couple loads a moment after the page
     const chip = await L.page.$eval('a[aria-label^="Pairing status"]', (a) => a.getAttribute('href'))
     if (chip !== '/profile/partner') throw new Error('top-bar chip goes to ' + chip)
     await L.page.goto(`${base}/notes`)

@@ -1,7 +1,7 @@
 import { dayjs, daysUntil, nextOccurrence } from '@/utils/dates'
 import { nextMonthsary } from '@/utils/calendar'
 
-const DAY_MARKS = [100, 200, 300, 365, 500, 730, 1000, 1095, 1461, 1826, 2000, 3650]
+export const DAY_MARKS = [100, 200, 300, 365, 500, 730, 1000, 1095, 1461, 1826, 2000, 3650]
 
 /**
  * Upcoming relationship milestones: day-count marks since the anniversary,

@@ -152,7 +152,12 @@ export default async function roomScenarios({ backend, PORT, openDevice, wait, c
     // wait for the gate to be fully gone: picking while it animates out can hit the outgoing screen (test race, not an app bug)
     await A.page.waitForFunction(() => !document.body.innerText.includes('Pass the phone to'), { timeout: 8000 })
     await new Promise((r) => setTimeout(r, 500))
-    await pickOption(A.page, 0)
+    // pick, and retry if the click landed on the outgoing screen (the lock-in button stays disabled until an option is chosen)
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await pickOption(A.page, 0)
+      const armed = await A.page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /lock in my answer/i.test(b.innerText) && !b.disabled), { timeout: 2000 }).then(() => true, () => false)
+      if (armed) break
+    }
     await click(A.page, 'Lock in my answer')
     await wait(A.page, "It's a match!")
     await shot(A, '14-together-reveal')

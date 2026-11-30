@@ -52,7 +52,7 @@ describe('coexistence with an existing public schema', () => {
     const r = await db.query(`
       select n.nspname, count(*)::int n from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname like 'pairplay%' and c.relkind = 'r' group by 1 order by 1`)
-    expect(r.rows.find((x) => x.nspname === 'pairplay').n).toBe(29)
+    expect(r.rows.find((x) => x.nspname === 'pairplay').n).toBe(30)
   })
 
   it('backfills a PairPlay profile for accounts that existed before installation', async () => {

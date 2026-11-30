@@ -13,7 +13,7 @@ export default function Pair() {
     not_connected: 'Create a private space for two, or join your partner’s.',
   }[status]
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-5xl">
       {status !== 'connected' && <PageHeader icon={Heart} title="Your couple space" subtitle={subtitle} />}
       {loading ? <Skeleton className="h-72 w-full rounded-3xl" /> : <PairingPanel />}
     </div>

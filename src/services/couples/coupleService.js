@@ -10,7 +10,7 @@ export async function fetchCouple(userId) {
   const memberships = unwrap(
     await db()
       .from('couple_members')
-      .select('couple_id, role, couples!inner(id, name, status, anniversary, created_by, created_at)')
+      .select('couple_id, role, couples!inner(*)')
       .eq('user_id', userId)
       .is('left_at', null),
   )
@@ -59,5 +59,7 @@ export async function updateCouple(coupleId, patch) {
   const clean = {}
   if (patch.name !== undefined) clean.name = patch.name
   if (patch.anniversary !== undefined) clean.anniversary = patch.anniversary || null
+  if (patch.motto !== undefined) clean.motto = patch.motto?.trim() || null          // motto + cover need migration 14
+  if (patch.cover !== undefined) clean.cover = patch.cover
   return unwrap(await db().from('couples').update(clean).eq('id', coupleId).select().single())
 }

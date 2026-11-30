@@ -7,6 +7,7 @@ import occasionScenarios from './scenarios/occasions.mjs'
 import memoryScenarios from './scenarios/memories.mjs'
 import redesignScenarios from './scenarios/redesign.mjs'
 import chatScenarios from './scenarios/chat.mjs'
+import coupleSpaceScenarios from './scenarios/couplespace.mjs'
 
 const kit = await createKit()
 let failed = 1
@@ -25,6 +26,8 @@ try {
   await redesignScenarios(kit)
   console.log('\nIn-game chat')
   await chatScenarios(kit)
+  console.log('\nCouple space')
+  await coupleSpaceScenarios(kit)
 } catch (e) {
   kit.fail('harness', e)
 } finally {

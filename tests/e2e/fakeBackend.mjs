@@ -141,6 +141,13 @@ export async function startBackend() {
         const rows = (await c.q(`with u as (update pairplay.profiles set ${sets} where id = auth.uid() returning *) select to_jsonb(u) as r from u`, keys.map((k) => (k === 'facts' ? JSON.stringify(body[k]) : body[k])))).map((x) => x.r)
         return json(200, single ? rows[0] : rows)
       }
+      if (table[1] === 'couples' && req.method() === 'PATCH') {                           // either partner edits the space (RLS + column grants apply)
+        const body = JSON.parse(req.postData() || '{}')
+        const keys = Object.keys(body).filter((k) => ['name', 'anniversary', 'motto', 'cover'].includes(k))
+        const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ')
+        const rows = (await c.q(`with u as (update pairplay.couples set ${sets} where id = $1 returning *) select to_jsonb(u) as r from u`, [url.searchParams.get('id')?.replace('eq.', ''), ...keys.map((k) => body[k])])).map((x) => x.r)
+        return json(200, single ? rows[0] : rows)
+      }
       if (table[1] === 'profiles') {
         const rows = (await c.q(`select to_jsonb(p) as r from pairplay.profiles p where id = auth.uid()`)).map((x) => x.r)
         return json(200, single ? rows[0] : rows)
