@@ -13,9 +13,9 @@ export const NOTE_MAX = 5000                    // matches the database limit (m
  * Where notes are written: text (up to a whole letter), one optional photo (pick, paste or drop it), a reply banner,
  * and a panel of note ideas. `onSend({ body, file })` resolves true when the note went out, which clears the box.
  */
-export default function NotesComposer({ onSend, sending, replying, replyingName, onCancelReply }) {
+export default function NotesComposer({ onSend, sending, replying, replyingName, onCancelReply, initialText = '' }) {
   const toast = useToast()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialText)
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [dragging, setDragging] = useState(false)
@@ -41,6 +41,16 @@ export default function NotesComposer({ onSend, sending, replying, replyingName,
     setPreview(url)
     return () => URL.revokeObjectURL(url)
   }, [file])
+
+  // arriving with a prefilled note (e.g. from the daily question) puts the cursor at the end, ready to type
+  useEffect(() => {
+    const el = box.current
+    if (initialText && el) {
+      el.focus()
+      el.setSelectionRange(initialText.length, initialText.length)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // replying focuses the box so you can just type
   useEffect(() => {

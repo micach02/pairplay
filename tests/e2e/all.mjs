@@ -9,6 +9,7 @@ import redesignScenarios from './scenarios/redesign.mjs'
 import chatScenarios from './scenarios/chat.mjs'
 import coupleSpaceScenarios from './scenarios/couplespace.mjs'
 import notesScenarios from './scenarios/notes.mjs'
+import dailyScenarios from './scenarios/daily.mjs'
 
 const kit = await createKit()
 let failed = 1
@@ -31,6 +32,8 @@ try {
   await coupleSpaceScenarios(kit)
   console.log('\nLove notes')
   await notesScenarios(kit)
+  console.log('\nDaily question')
+  await dailyScenarios(kit)
 } catch (e) {
   kit.fail('harness', e)
 } finally {

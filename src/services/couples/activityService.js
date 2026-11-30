@@ -4,6 +4,9 @@ import { db, rpc, unwrap } from '@/services/supabase/client'
 export const fetchDailyState = () => rpc('get_daily_state')
 export const submitDailyResponse = (answer) => rpc('submit_daily_response', { p_answer: answer })
 export const fetchDailyHistory = (limit = 30) => rpc('get_daily_history', { p_limit: limit })
+// migration 16: react to your partner's answer (emoji or null to clear) and send a gentle "waiting for you" reminder
+export const reactDailyAnswer = (emoji, date = null) => rpc('react_daily_answer', { p_emoji: emoji, ...(date ? { p_date: date } : {}) })
+export const nudgeDailyAnswer = () => rpc('nudge_daily_answer')
 
 // ---- Challenges ------------------------------------------------------
 export const fetchChallenges = () => rpc('get_challenges_state')

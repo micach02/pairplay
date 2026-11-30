@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowDown, Mail, Search, X } from 'lucide-react'
 import RequireCouple from '@/components/couple/RequireCouple'
 import Avatar from '@/components/common/Avatar'
@@ -35,6 +35,7 @@ function NotesContent() {
   const { user } = useAuth()
   const { couple, partner, partnerOnline } = useCouple()
   const toast = useToast()
+  const prefill = useLocation().state?.prefill ?? ''          // e.g. from the daily question: "talk about it in a note"
   const [notes, setNotes] = useState(null)
   const [limit, setLimit] = useState(PAGE)
   const [tab, setTab] = useState('all')
@@ -306,7 +307,7 @@ function NotesContent() {
 
       {/* The composer stays reachable while you scroll a long conversation (above the phone nav) */}
       <div className="sticky bottom-[4.75rem] z-20 -mx-2 mt-2 rounded-3xl bg-canvas/90 px-2 pb-1 pt-2 backdrop-blur md:bottom-3">
-        <NotesComposer onSend={send} sending={sending} replying={replyTo} replyingName={replyTo ? nameOf(replyTo.sender_id) : ''} onCancelReply={() => setReplyTo(null)} />
+        <NotesComposer onSend={send} sending={sending} replying={replyTo} replyingName={replyTo ? nameOf(replyTo.sender_id) : ''} onCancelReply={() => setReplyTo(null)} initialText={prefill} />
       </div>
 
       {viewer !== null && viewerItems[viewer] && (
