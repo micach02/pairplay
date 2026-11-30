@@ -29,6 +29,7 @@ const MESSAGES = {
   invalid_answer: 'Please write an answer (up to 500 characters).',
   invalid_option: "That option isn't part of this question.",
   invalid_note: 'Notes need 1–5,000 characters.',
+  invalid_image: "That photo couldn't be attached. Please try again.",
   invalid_title: 'Write something short (1–120 characters).',
   bucket_full: 'Your bucket list is full (100 dreams!). Tick a few off or remove some first.',
   already_listed: 'That one is already on your list.',

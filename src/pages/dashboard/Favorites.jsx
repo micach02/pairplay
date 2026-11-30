@@ -103,7 +103,7 @@ export default function Favorites() {
                   <li key={n.id}>
                     <Card className="relative h-full overflow-hidden bg-gradient-to-br from-blush-50 to-white">
                       <span className="pointer-events-none absolute -right-1 -top-5 select-none text-8xl font-extrabold leading-none text-blush-200/70" aria-hidden>”</span>
-                      <p className="relative whitespace-pre-wrap break-words font-semibold leading-relaxed">{n.body}</p>
+                      <p className="relative whitespace-pre-wrap break-words font-semibold leading-relaxed">{n.body?.trim() ? n.body : '📷 Photo note'}</p>
                       <p className="relative mt-3 text-xs font-bold text-blush-700">
                         {mine ? 'You' : shownName(partner) || 'Your partner'} · {formatDate(n.created_at)}
                       </p>

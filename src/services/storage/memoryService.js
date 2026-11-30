@@ -70,6 +70,9 @@ export async function deleteMemory(memory) {
 export async function eraseAllMemoryFiles(coupleId) {
   const rows = unwrap(await db().from('memories').select('storage_path').eq('couple_id', coupleId))
   const paths = rows.map((r) => r.storage_path)
+  // photos sent in love notes live in the same bucket (migration 15); skip quietly where the column does not exist yet
+  const noteRows = await db().from('love_notes').select('image_path').eq('couple_id', coupleId).not('image_path', 'is', null)
+  if (!noteRows.error) paths.push(...noteRows.data.map((r) => r.image_path))
   for (let i = 0; i < paths.length; i += 100) {
     const { error } = await db().storage.from(BUCKET).remove(paths.slice(i, i + 100))
     if (error) throw error

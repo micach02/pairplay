@@ -25,14 +25,15 @@ export async function fetchNotes(coupleId, limit = 100) {
   const rows = unwrap(
     await db()
       .from('love_notes')
-      .select('id, sender_id, body, is_favorite, reactions, read_at, created_at')
+      .select('*')                                   // `*` keeps this working before migration 15 adds image_path / reply_to
       .eq('couple_id', coupleId)
       .order('created_at', { ascending: false })
       .limit(limit),
   )
   return rows.reverse()
 }
-export const sendNote = (body) => rpc('send_love_note', { p_body: body })
+export const sendNote = ({ body = '', imagePath = null, replyTo = null } = {}) =>
+  rpc('send_love_note', { p_body: body, ...(imagePath ? { p_image_path: imagePath } : {}), ...(replyTo ? { p_reply_to: replyTo } : {}) })
 export const markNotesRead = () => rpc('mark_notes_read')
 export const toggleNoteFavorite = (id) => rpc('toggle_note_favorite', { p_note_id: id })
 export const reactToNote = (id, emoji) => rpc('set_note_reaction', { p_note_id: id, p_emoji: emoji })

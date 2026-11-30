@@ -85,10 +85,15 @@ export async function startBackend() {
       if (req.method() === 'POST' && file) {                                              // upload
         files.set(decodeURIComponent(file), true)
         log.uploads.push(decodeURIComponent(file))
+        await db.query(`insert into storage.objects (bucket_id, name, owner) values ('pairplay-memories', $1, $2)`, [decodeURIComponent(file), uid])    // what real storage records
         return json(200, { Key: `pairplay-memories/${file}`, Id: file })
       }
       if (req.method() === 'GET' && signed && file) return { status: 200, headers: { ...cors, 'Content-Type': 'image/png' }, body: TINY_PNG }
-      if (req.method() === 'DELETE') return json(200, [])
+      if (req.method() === 'DELETE') {
+        const { prefixes = [] } = JSON.parse(req.postData() || '{}')
+        if (prefixes.length) await db.query(`delete from storage.objects where bucket_id = 'pairplay-memories' and name = any($1::text[])`, [prefixes])
+        return json(200, [])
+      }
     }
 
     const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/)
@@ -141,6 +146,10 @@ export async function startBackend() {
         const rows = (await c.q(`with u as (update pairplay.profiles set ${sets} where id = auth.uid() returning *) select to_jsonb(u) as r from u`, keys.map((k) => (k === 'facts' ? JSON.stringify(body[k]) : body[k])))).map((x) => x.r)
         return json(200, single ? rows[0] : rows)
       }
+      if (table[1] === 'love_notes' && req.method() === 'DELETE') {                       // the sender deletes their note (RLS applies)
+        await c.q(`delete from pairplay.love_notes where id = $1`, [(url.searchParams.get('id') || '').replace('eq.', '')])
+        return { status: 204, headers: { ...cors }, body: '' }
+      }
       if (table[1] === 'couples' && req.method() === 'PATCH') {                           // either partner edits the space (RLS + column grants apply)
         const body = JSON.parse(req.postData() || '{}')
         const keys = Object.keys(body).filter((k) => ['name', 'anniversary', 'motto', 'cover'].includes(k))
@@ -182,7 +191,7 @@ export async function startBackend() {
         } else if (table[1] === 'couple_invitations') {
           rows = await c.q(`select code, expires_at from pairplay.couple_invitations where couple_id = $1 and status = 'pending' and expires_at > now()`, [eq('couple_id')])
         } else if (table[1] === 'love_notes') {
-          rows = await c.q(`select id, sender_id, body, is_favorite, reactions, read_at, created_at from pairplay.love_notes where couple_id = $1 order by created_at desc limit 100`, [eq('couple_id')])
+          rows = await c.q(`select id, sender_id, body, is_favorite, reactions, read_at, created_at, image_path, reply_to from pairplay.love_notes where couple_id = $1 order by created_at desc limit ${Math.min(Number(url.searchParams.get('limit')) || 100, 500)}`, [eq('couple_id')])
         } else if (table[1] === 'couple_events') {
           rows = await c.q(`select id, title, kind, to_char(event_date, 'YYYY-MM-DD') as event_date, repeats_yearly, reminder_days_before, notes from pairplay.couple_events where couple_id = $1 order by event_date`, [eq('couple_id')])
         } else if (table[1] === 'notifications') {

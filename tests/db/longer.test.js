@@ -61,7 +61,7 @@ describe('longer messages (migration 11)', () => {
     const before = (await db.query(`select count(*)::int n from pairplay.love_notes`)).rows[0].n
     await db.exec(fs.readFileSync(path.resolve(import.meta.dirname, '../../supabase/migrations/20240101000011_longer_messages.sql'), 'utf8'))
     expect((await db.query(`select count(*)::int n from pairplay.love_notes`)).rows[0].n).toBe(before)
-    const c = await db.query(`select conname from pg_constraint where conrelid = 'pairplay.love_notes'::regclass and contype = 'c'`)
+    const c = await db.query(`select conname from pg_constraint where conrelid = 'pairplay.love_notes'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%body%'`)
     expect(c.rows.map((r) => r.conname)).toEqual(['love_notes_body_length'])           // the old 1,000 limit is gone, not stacked
   })
 })
