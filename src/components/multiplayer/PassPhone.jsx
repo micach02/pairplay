@@ -20,8 +20,12 @@ export default function PassPhone({ player, onContinue, hint }) {
         <Avatar name={player.display_name} src={player.avatar_url} size="xl" ring />
       </div>
       <h2 className="text-3xl">{player.display_name}</h2>
-      {hint && <p className="mt-2 text-sm text-white/85">{hint}</p>}
-      <Button size="lg" variant="white" className="mt-7" onClick={onContinue} data-autofocus>
+      {hint && <p className="mt-2 text-sm font-semibold text-white/90">{hint}</p>}
+      <ol className="mt-5 w-full max-w-xs space-y-2 text-left text-sm font-bold" aria-label="What to do">
+        <li className="flex items-center gap-3 rounded-2xl bg-white/15 px-3 py-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-xs text-primary-700" aria-hidden>1</span>Hand the phone to {player.display_name}.</li>
+        <li className="flex items-center gap-3 rounded-2xl bg-white/15 px-3 py-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-xs text-primary-700" aria-hidden>2</span>{player.display_name} taps the button below.</li>
+      </ol>
+      <Button size="lg" variant="white" className="mt-5" onClick={onContinue} data-autofocus>
         I'm {player.display_name}, show me
       </Button>
       <p className="mt-4 text-xs text-white/70">Everyone else, look away 🙈</p>

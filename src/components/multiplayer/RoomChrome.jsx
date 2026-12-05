@@ -58,7 +58,6 @@ export function ScoreStrip({ d, onlineIds, showAnswered = false, showScores = tr
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-extrabold leading-tight">
                   {p.display_name}
-                  {mine && !d.together && <span className="ml-1 text-xs font-bold text-ink-soft">(you)</span>}
                 </p>
                 <p className="text-[0.7rem] font-semibold text-ink-soft">
                   {answered ? (
@@ -68,7 +67,9 @@ export function ScoreStrip({ d, onlineIds, showAnswered = false, showScores = tr
                   ) : isSubject && d.round?.status === 'active' ? (
                     'In the spotlight ✨'
                   ) : p.is_guest ? (
-                    'Same device'
+                    'Guest'
+                  ) : mine && !d.together ? (
+                    'You'                                                          // under the name, so it is never cut off on a phone
                   ) : (
                     ''
                   )}

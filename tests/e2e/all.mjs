@@ -10,6 +10,7 @@ import chatScenarios from './scenarios/chat.mjs'
 import coupleSpaceScenarios from './scenarios/couplespace.mjs'
 import notesScenarios from './scenarios/notes.mjs'
 import dailyScenarios from './scenarios/daily.mjs'
+import gameUiScenarios from './scenarios/gameui.mjs'
 
 const kit = await createKit()
 let failed = 1
@@ -34,6 +35,8 @@ try {
   await notesScenarios(kit)
   console.log('\nDaily question')
   await dailyScenarios(kit)
+  console.log('\nIn-game guidance')
+  await gameUiScenarios(kit)
 } catch (e) {
   kit.fail('harness', e)
 } finally {

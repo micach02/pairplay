@@ -1,10 +1,12 @@
 import { motion } from 'framer-motion'
-import { Check, Clock, Hourglass, ListChecks, Play, Users } from 'lucide-react'
+import { BookOpen, Check, Clock, Hourglass, ListChecks, Play, Users } from 'lucide-react'
 import Avatar from '@/components/common/Avatar'
 import Button from '@/components/common/Button'
 import CopyButton, { ShareButton } from '@/components/common/CopyButton'
 import { Badge, Card } from '@/components/common/Display'
 import { isPlayerOnline } from '@/components/multiplayer/RoomChrome'
+import { GuideBody, SafetyNote } from '@/components/multiplayer/Guide'
+import StickyAction from '@/components/multiplayer/StickyAction'
 import { siteUrl } from '@/utils/env'
 import { prettyCode, roomUrl } from '@/utils/codes'
 import { cn } from '@/utils/cn'
@@ -57,6 +59,18 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
   const partnerReady = together || Boolean(partnerPlayer?.is_ready)
   const canStart = isHost && players.length === 2 && partnerReady
   const timer = Number(room.settings?.timer) || 0
+  const partnerName = partnerPlayer?.display_name ?? 'your partner'
+  const nextStep = together
+    ? 'One phone for two. Tap Start game, then follow the screen: it tells you whose turn it is.'
+    : isHost
+      ? players.length < 2
+        ? 'Waiting for your partner to join… send them the link above.'
+        : partnerReady
+          ? `${partnerName} is ready. Tap Start game!`
+          : `Waiting for ${partnerName} to tap "I'm ready!"…`
+      : myPlayer?.is_ready
+        ? 'Waiting for the host to start…'
+        : "Read how to play, then tap I'm ready!"
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
@@ -90,13 +104,7 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
         </Card>
       )}
 
-      {(game.tags || []).includes('naughty') && (
-        <p role="note" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
-          {(game.tags || []).includes('explicit')
-            ? '🌶️ Adults-only game (18+). It talks openly about sex and desire. Only continue if you both want to; either of you can skip anything or stop, any time.'
-            : '🔥 Adults-only game (18+). Flirty and playful. Either of you can skip anything, any time.'}
-        </p>
-      )}
+      <SafetyNote game={game} />
 
       <section aria-label="Players" className="space-y-3">
         <h2 className="flex items-center gap-2 text-lg">
@@ -106,44 +114,31 @@ export default function WaitingRoom({ d, onlineIds, actions, busy, onLeave }) {
         <PlayerSlot player={p2} online={p2 ? isPlayerOnline(p2, onlineIds, d.me) : undefined} me={d.myIds.has(p2?.id) && !p2?.is_guest} />
       </section>
 
-      <div className="space-y-3">
-        {isHost ? (
-          <>
-            <Button size="lg" variant="love" full icon={Play} disabled={!canStart} loading={busy} onClick={actions.start}>
-              Start game
-            </Button>
-            {!canStart && !together && (
-              <p className="text-center text-sm font-semibold text-ink-soft" role="status">
-                {players.length < 2 ? 'Waiting for your partner to join…' : 'Waiting for your partner to tap "Ready"…'}
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            <Button size="lg" variant={myPlayer?.is_ready ? 'secondary' : 'love'} full icon={Check} loading={busy} onClick={() => actions.setReady(!myPlayer?.is_ready)}>
-              {myPlayer?.is_ready ? "I'm ready ✓ (tap to undo)" : "I'm ready!"}
-            </Button>
-            <p className="text-center text-sm font-semibold text-ink-soft" role="status">
-              {myPlayer?.is_ready ? 'Waiting for the host to start…' : 'Tap Ready so the host can begin.'}
-            </p>
-          </>
-        )}
-        <Button variant="ghost" full onClick={onLeave} className={cn('text-ink-soft')}>
-          {isHost ? 'Cancel room' : 'Leave room'}
-        </Button>
-      </div>
+      <section aria-label="How to play" className="rounded-3xl bg-white p-4 shadow-soft sm:p-5">
+        <h2 className="mb-3 flex items-center gap-2 text-lg">
+          <BookOpen className="h-5 w-5 text-primary-600" aria-hidden /> How to play
+        </h2>
+        <GuideBody game={game} together={together} compact />
+      </section>
 
-      <details className="rounded-3xl bg-white p-4 shadow-soft">
-        <summary className="cursor-pointer font-extrabold">How to play</summary>
-        <div className="mt-2 space-y-1 text-sm text-ink-soft">
-          {game.instructions
-            .split('\n')
-            .filter(Boolean)
-            .map((l, i) => (
-              <p key={i}>{l}</p>
-            ))}
-        </div>
-      </details>
+      <StickyAction className="space-y-2">
+        <p className="rounded-2xl bg-primary-50 px-4 py-2.5 text-center text-sm font-bold text-primary-800" role="status">
+          {nextStep}
+        </p>
+        {isHost ? (
+          <Button size="lg" variant="love" full icon={Play} disabled={!canStart} loading={busy} onClick={actions.start}>
+            Start game
+          </Button>
+        ) : (
+          <Button size="lg" variant={myPlayer?.is_ready ? 'secondary' : 'love'} full icon={Check} loading={busy} onClick={() => actions.setReady(!myPlayer?.is_ready)}>
+            {myPlayer?.is_ready ? "I'm ready ✓ (tap to undo)" : "I'm ready!"}
+          </Button>
+        )}
+      </StickyAction>
+
+      <Button variant="ghost" full onClick={onLeave} className={cn('text-ink-soft')}>
+        {isHost ? 'Cancel room' : 'Leave room'}
+      </Button>
     </div>
   )
 }

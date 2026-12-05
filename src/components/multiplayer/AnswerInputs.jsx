@@ -48,12 +48,17 @@ export function OptionCard({ option, selected, state, onClick, disabled, big = f
 /** Pick one option, then lock it in (prevents accidental taps). */
 export function ChoiceAnswer({ options, onSubmit, busy, lockLabel = 'Lock in my answer' }) {
   const [selected, setSelected] = useState(null)
+  // Clear the pick only when the question's options change. The room re-sends them on every refresh (for example the
+  // moment your partner locks in), and resetting on the new array reference silently threw away your selection.
+  const optionKey = options.map((o) => o.id).join('|')
   useEffect(() => {
     setSelected(null)
-  }, [options])
+  }, [optionKey])
   const big = options.length === 2 && options.every((o) => o.emoji)
+  // No wrapper element: a sticky button can only travel up to the top of its parent, so it must be a direct child
+  // of the tall answer area. Wrapped with just the options, it ended up half hidden behind the reaction bar.
   return (
-    <div className="space-y-4">
+    <>
       <div role="radiogroup" aria-label="Answer options" className={cn('grid gap-3', big ? 'grid-cols-2' : options.length > 3 ? 'sm:grid-cols-2' : '')}>
         {options.map((o) => (
           <OptionCard
@@ -69,12 +74,15 @@ export function ChoiceAnswer({ options, onSubmit, busy, lockLabel = 'Lock in my 
           />
         ))}
       </div>
-      <StickyAction>
+      <StickyAction active={Boolean(selected)} className="space-y-1.5">
+        <p className="text-center text-xs font-bold text-ink-soft" aria-live="polite">
+          {selected ? 'You can still change your pick until you lock it in.' : 'Tap one option to select it.'}
+        </p>
         <Button size="lg" full variant="love" icon={Send} disabled={!selected} loading={busy} onClick={() => selected && onSubmit({ optionId: selected })}>
           {lockLabel}
         </Button>
       </StickyAction>
-    </div>
+    </>
   )
 }
 
@@ -83,7 +91,7 @@ export function TextAnswer({ onSubmit, busy, placeholder = 'Type your answer…'
   const ready = text.trim().length > 0
   return (
     <form
-      className="space-y-4"
+      className="contents"                                   // see ChoiceAnswer: the sticky button needs the tall parent
       onSubmit={(e) => {
         e.preventDefault()
         if (ready) onSubmit({ text: text.trim() })
@@ -91,7 +99,7 @@ export function TextAnswer({ onSubmit, busy, placeholder = 'Type your answer…'
     >
       <Textarea
         label={label}
-        wrapperClassName="[&>label]:sr-only"
+        wrapperClassName="mt-4 [&>label]:sr-only"
         rows={4}
         maxLength={500}
         value={text}
@@ -103,7 +111,10 @@ export function TextAnswer({ onSubmit, busy, placeholder = 'Type your answer…'
         autoFocus
         className="text-lg"
       />
-      <StickyAction>
+      <StickyAction active={ready} className="space-y-1.5">
+        <p className="text-center text-xs font-bold text-ink-soft">
+          {ready ? 'Once locked in, it cannot be changed.' : 'A few words is plenty (up to 500 characters).'}
+        </p>
         <Button type="submit" size="lg" full variant="love" icon={Send} disabled={!ready} loading={busy}>
           {lockLabel}
         </Button>

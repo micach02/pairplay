@@ -10,6 +10,7 @@ import { createRoom } from '@/services/multiplayer/roomService'
 import { useToast } from '@/contexts/ToastContext'
 import { compatibility, outcome, tallyTags } from '@/utils/scoring'
 import { engineHasScores } from '@/utils/room'
+import { guideFor } from '@/utils/guide'
 import { friendlyError } from '@/utils/errors'
 import { celebrate } from '@/utils/confetti'
 import { playSound } from '@/utils/sound'
@@ -62,8 +63,16 @@ function TeamScore({ d }) {
       <h2 className="mt-1 text-xl">Team score</h2>
       <p className="mt-1 text-5xl font-extrabold tabular-nums text-gradient">{total}</p>
       <p className="mt-1 text-sm text-ink-soft">You earn points together, with no winners or losers. 💞</p>
+      <p className="mt-2 rounded-2xl bg-canvas p-3 text-xs font-semibold text-ink-soft">{guideFor(d.game)?.scoring}</p>
     </Card>
   )
+}
+
+/** "3 right picks", "1 good guess", "2 cards done"… */
+function tally(engine, n) {
+  const word = { trivia: 'right pick', guess_subject: 'good guess', truth_dare: 'card done' }[engine] ?? 'point-scoring round'
+  const plural = { 'right pick': 'right picks', 'good guess': 'good guesses', 'card done': 'cards done', 'point-scoring round': 'point-scoring rounds' }[word]
+  return `${n} ${n === 1 ? word : plural}`
 }
 
 function Scoreboard({ d }) {
@@ -76,6 +85,7 @@ function Scoreboard({ d }) {
           {result === 'none' ? 'Great game!' : result === 'tie' ? "It's a tie! 💞" : `${d.together || !d.myIds.has(result.id) ? result.display_name : 'You'} ${d.together || !d.myIds.has(result.id) ? 'wins' : 'win'}! 🎉`}
         </h2>
         <p className="mt-1 text-sm text-ink-soft">Friendly competition. Everyone's a winner for showing up.</p>
+        <p className="mt-2 rounded-2xl bg-canvas p-3 text-xs font-semibold text-ink-soft">{guideFor(d.game)?.scoring}</p>
       </div>
       <ol className="mt-5 space-y-2">
         {d.ranked.map((p, i) => (
@@ -94,7 +104,7 @@ function Scoreboard({ d }) {
               <p className="truncate font-extrabold">
                 {p.display_name} {d.myIds.has(p.id) && !d.together && <span className="text-xs font-bold text-ink-soft">(you)</span>}
               </p>
-              <p className="text-xs font-semibold text-ink-soft">{p.correct} scored</p>
+              <p className="text-xs font-semibold text-ink-soft">{tally(d.game.engine, p.correct)}</p>
             </div>
             <p className="text-2xl font-extrabold tabular-nums">{p.points}</p>
           </motion.li>
@@ -195,19 +205,27 @@ function Recap({ d }) {
           <li key={r.id} className="rounded-2xl bg-canvas p-4">
             <p className="text-sm font-extrabold leading-snug">
               {r.round_no}. {r.question.prompt}
-              {r.matched === true && <span className="ml-2 text-success-deep" title="Matched">✓</span>}
+              {r.matched === true && <span className="ml-2 rounded-full bg-success-soft px-2 py-0.5 text-xs text-success-deep">✓ {d.game.engine === 'guess_subject' ? 'Guessed' : 'Matched'}</span>}
             </p>
             {d.game.engine !== 'truth_dare' && (
               <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
-                {d.players.map((p) => (
-                  <div key={p.id}>
-                    <dt className="text-xs font-bold text-ink-soft">{p.display_name}</dt>
-                    <dd className="break-words font-semibold">{label(r, p)}</dd>
-                  </div>
-                ))}
+                {d.players.map((p) => {
+                  const a = (r.answers || []).find((x) => x.player_id === p.id)
+                  const star = d.game.engine === 'guess_subject' && r.subject_player_id === p.id
+                  return (
+                    <div key={p.id}>
+                      <dt className="text-xs font-bold text-ink-soft">
+                        {p.display_name}
+                        {star && ' · ⭐ star'}
+                        {a?.points > 0 && <span className="ml-1 text-success-deep">+{a.points}</span>}
+                      </dt>
+                      <dd className="break-words font-semibold">{label(r, p)}</dd>
+                    </div>
+                  )
+                })}
               </dl>
             )}
-            {d.game.engine === 'truth_dare' && <p className="mt-1 text-xs font-bold text-ink-soft">{d.playerById[r.subject_player_id]?.display_name} · {r.td_result}</p>}
+            {d.game.engine === 'truth_dare' && <p className="mt-1 text-xs font-bold text-ink-soft">{d.playerById[r.subject_player_id]?.display_name} · {r.td_result === 'completed' ? 'finished it ✓' : 'skipped'}</p>}
           </li>
         ))}
       </ol>

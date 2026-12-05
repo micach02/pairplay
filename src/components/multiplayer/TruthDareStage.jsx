@@ -1,9 +1,10 @@
 import { motion } from 'framer-motion'
-import { ArrowRight, Check, Dices, Hourglass, SkipForward } from 'lucide-react'
-import Avatar from '@/components/common/Avatar'
+import { ArrowRight, Check, Dices, SkipForward } from 'lucide-react'
 import Button from '@/components/common/Button'
 import { Badge } from '@/components/common/Display'
+import { NowBanner } from '@/components/multiplayer/Guide'
 import StickyAction from '@/components/multiplayer/StickyAction'
+import { instructionFor, pointsLabel } from '@/utils/guide'
 import { usePrefs } from '@/contexts/PrefsContext'
 import { isLastRound } from '@/utils/room'
 import { celebrate } from '@/utils/confetti'
@@ -17,41 +18,30 @@ export default function TruthDareStage({ d, rt }) {
   const { actions, busy } = rt
   const player = d.playerById[round.subject_player_id]
   const myTurn = d.myIds.has(round.subject_player_id)
-  const you = myTurn && !d.together
-  const name = you ? 'You' : player?.display_name
 
-  const header = (
-    <div className="flex items-center justify-center gap-3">
-      <Avatar name={player?.display_name} src={player?.avatar_url} size="md" />
-      <p className="text-lg font-extrabold">{you ? "It's your turn" : `${player?.display_name}'s turn`}</p>
-    </div>
-  )
+  const now = <NowBanner instruction={instructionFor(d)} player={player} />
 
   // 1) choose Truth / Dare / Random
   if (round.status === 'awaiting_pick') {
     return (
-      <div className="space-y-5 text-center">
-        {header}
+      <div className="space-y-4 text-center">
+        {now}
         {myTurn ? (
-          <div className="rounded-4xl bg-white p-6 shadow-card">
-            <h2 className="text-2xl">Truth or dare?</h2>
-            <p className="mt-1 text-sm text-ink-soft">Choose your adventure. You can skip any card, no penalty.</p>
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <Button size="lg" variant="primary" loading={busy} onClick={() => actions.tdPick(round.id, 'truth')}>
-                🫣 Truth
-              </Button>
-              <Button size="lg" variant="love" loading={busy} onClick={() => actions.tdPick(round.id, 'dare')}>
-                🔥 Dare
-              </Button>
+          <div className="rounded-4xl bg-white p-5 shadow-card sm:p-6">
+            <h2 className="text-xl">Truth or dare?</h2>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <PickButton variant="primary" busy={busy} emoji="🫣" title="Truth" text="Answer a question honestly" onClick={() => actions.tdPick(round.id, 'truth')} />
+              <PickButton variant="love" busy={busy} emoji="🔥" title="Dare" text="Do a little action" onClick={() => actions.tdPick(round.id, 'dare')} />
             </div>
             <Button className="mt-3" variant="secondary" full icon={Dices} loading={busy} onClick={() => actions.tdPick(round.id, 'random')}>
               Surprise me
             </Button>
           </div>
         ) : (
-          <p className="flex items-center justify-center gap-2 rounded-3xl bg-white p-8 font-semibold text-ink-soft shadow-soft" role="status">
-            <Hourglass className="h-5 w-5 animate-pulse" aria-hidden /> Waiting for {name} to choose…
-          </p>
+          <div className="rounded-4xl bg-white p-8 shadow-soft">
+            <p className="text-5xl" aria-hidden>🎲</p>
+            <p className="mt-2 text-sm font-semibold text-ink-soft">{player?.display_name} is deciding. The card appears on your screen too.</p>
+          </div>
         )}
       </div>
     )
@@ -75,6 +65,7 @@ export default function TruthDareStage({ d, rt }) {
           <Badge tone="white">{isDare ? '🔥 DARE' : '🫣 TRUTH'}</Badge>
           {q.category && <Badge tone="white">{titleCase(q.category)}</Badge>}
           {q.is_custom && <Badge tone="white">💜 Yours</Badge>}
+          {pointsLabel('truth_dare', q.points) && <Badge tone="white">{pointsLabel('truth_dare', q.points)}</Badge>}
         </div>
         <h2 className="text-2xl leading-snug sm:text-3xl">{q.prompt}</h2>
         {q.hint && showHints && <p className="mt-3 text-sm font-semibold italic text-white/85"><span aria-hidden>💡 </span><span className="sr-only">Tip: </span>{q.hint}</p>}
@@ -85,34 +76,32 @@ export default function TruthDareStage({ d, rt }) {
   // 2) the card is live
   if (round.status === 'active') {
     return (
-      <div className="space-y-5">
-        {header}
+      <div className="space-y-4">
+        {now}
         {card}
-        {myTurn ? (
-          <StickyAction className="grid gap-3 sm:grid-cols-2">
-            <Button
-              size="lg"
-              variant="primary"
-              icon={Check}
-              loading={busy}
-              onClick={async () => {
-                const ok = await actions.tdRespond(round.id, 'completed')
-                if (ok) {
-                  playSound('match')
-                  celebrate({ count: 40, duration: 1400 })
-                }
-              }}
-            >
-              {isDare ? 'Done! ✅' : 'Answered ✅'}
-            </Button>
-            <Button size="lg" variant="secondary" icon={SkipForward} loading={busy} onClick={() => actions.tdRespond(round.id, 'skipped')}>
-              Skip, no penalty
-            </Button>
+        {myTurn && (
+          <StickyAction>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Button
+                size="lg"
+                variant="primary"
+                icon={Check}
+                loading={busy}
+                onClick={async () => {
+                  const ok = await actions.tdRespond(round.id, 'completed')
+                  if (ok) {
+                    playSound('match')
+                    celebrate({ count: 40, duration: 1400 })
+                  }
+                }}
+              >
+                {isDare ? 'Done! ✅' : 'Answered ✅'}
+              </Button>
+              <Button size="lg" variant="secondary" icon={SkipForward} loading={busy} onClick={() => actions.tdRespond(round.id, 'skipped')}>
+                Skip, no penalty
+              </Button>
+            </div>
           </StickyAction>
-        ) : (
-          <p className="flex items-center justify-center gap-2 text-center text-sm font-semibold text-ink-soft" role="status">
-            <Hourglass className="h-4 w-4 animate-pulse" aria-hidden /> {name} is on it…
-          </p>
         )}
       </div>
     )
@@ -122,20 +111,32 @@ export default function TruthDareStage({ d, rt }) {
   const done = round.td_result === 'completed'
   const last = isLastRound(d)
   return (
-    <div className="space-y-5">
-      {card}
+    <div className="space-y-4">
       <div className={`rounded-3xl p-5 text-center ${done ? 'bg-success-soft text-success-deep' : 'bg-white shadow-soft'}`} role="status">
         <div className="text-3xl" aria-hidden>
           {done ? '🎉' : '🌿'}
         </div>
         <p className="mt-1 text-lg font-extrabold">{done ? `Nicely done${q ? ` +${q.points}` : ''}!` : 'Skipped, totally fine'}</p>
-        <p className="text-sm font-semibold opacity-80">{done ? `${player?.display_name} earned points.` : 'No points lost. On to the next one.'}</p>
+        <p className="text-sm font-semibold opacity-80">{done ? `${player?.display_name} earned the points.` : 'No points lost. On to the next one.'}</p>
       </div>
-      <StickyAction>
+      {card}
+      <StickyAction className="space-y-2">
+        <NowBanner compact instruction={instructionFor(d)} />
         <Button size="lg" variant="love" full iconRight={ArrowRight} loading={busy} onClick={() => actions.advance(room.current_round)}>
           {last ? 'See results' : 'Next turn'}
         </Button>
       </StickyAction>
     </div>
+  )
+}
+
+/** A big Truth / Dare choice with a short explanation under it. */
+function PickButton({ variant, busy, emoji, title, text, onClick }) {
+  return (
+    <Button size="lg" variant={variant} loading={busy} onClick={onClick} className="!h-auto !min-h-24 !flex-col !gap-0.5 !whitespace-normal !px-3 !py-3 text-center">
+      <span className="block text-3xl" aria-hidden>{emoji}</span>
+      <span className="block text-lg">{title}</span>
+      <span className="block text-xs font-semibold opacity-90">{text}</span>
+    </Button>
   )
 }

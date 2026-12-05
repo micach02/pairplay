@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Clock, Flame, Globe2, Heart, Languages, Lock, Play, Smartphone, Users } from 'lucide-react'
 import GameArt from '@/components/games/GameArt'
 import CustomQuestions from '@/components/games/CustomQuestions'
+import { GuideBody, SafetyNote } from '@/components/multiplayer/Guide'
 import Button from '@/components/common/Button'
 import Input, { Select } from '@/components/common/Input'
 import { Badge, Card, ErrorState, Skeleton } from '@/components/common/Display'
@@ -16,6 +17,7 @@ import { getGame, listQuestionCategories } from '@/services/games/gameService'
 import { createRoom } from '@/services/multiplayer/roomService'
 import { isBisaya, isExplicit, isNaughty } from '@/data/gameFilters'
 import { friendlyError } from '@/utils/errors'
+import { guideFor } from '@/utils/guide'
 import { cn } from '@/utils/cn'
 
 const TIMERS = [
@@ -193,17 +195,21 @@ export default function GameDetails() {
         <div className="space-y-6 lg:col-span-3">
           <Card>
             <h2 className="text-xl">How to play</h2>
-            <ol className="mt-4 space-y-3">
-              {instructions.filter((l) => /^\d+\.\s/.test(l)).map((line, i) => (
-                <li key={i} className="flex items-start gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm font-extrabold text-primary-800" aria-hidden>{i + 1}</span>
-                  <span className="pt-1 leading-relaxed text-ink">{line.replace(/^\d+\.\s*/, '')}</span>
-                </li>
-              ))}
-            </ol>
-            {instructions.filter((l) => !/^\d+\.\s/.test(l)).map((note, i) => (
-              <p key={i} className={cn('mt-3 rounded-2xl p-3 text-sm font-semibold', explicit || naughty ? 'bg-rose-50 text-rose-800' : 'bg-warning-soft text-warning-deep')}>{note}</p>
-            ))}
+            {guideFor(g) ? (
+              <div className="mt-4 space-y-3">
+                <SafetyNote game={g} />
+                <GuideBody game={g} together={mode === 'together'} />
+              </div>
+            ) : (
+              <ol className="mt-4 space-y-3">
+                {instructions.map((line, i) => (
+                  <li key={i} className="flex items-start gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm font-extrabold text-primary-800" aria-hidden>{i + 1}</span>
+                    <span className="pt-1 leading-relaxed text-ink">{line.replace(/^\d+\.\s*/, '')}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
             <p className="mt-4 rounded-2xl bg-soft-gradient p-3 text-sm font-semibold text-primary-800">💬 Skip any question or dare at any time. No penalty, ever.</p>
             {isBisaya(g) && (
               <p className="mt-3 flex items-start gap-2 rounded-2xl bg-warning-soft p-3 text-sm font-semibold text-warning-deep">

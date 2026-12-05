@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Hourglass, SkipForward } from 'lucide-react'
+import { SkipForward } from 'lucide-react'
 import Button from '@/components/common/Button'
 import { Badge, ProgressBar } from '@/components/common/Display'
 import { ChoiceAnswer, SealedAnswer, TextAnswer } from '@/components/multiplayer/AnswerInputs'
+import { NowBanner, RoundSteps } from '@/components/multiplayer/Guide'
 import PassPhone from '@/components/multiplayer/PassPhone'
 import RevealPanel, { SkippedPanel } from '@/components/multiplayer/RevealPanel'
 import TruthDareStage from '@/components/multiplayer/TruthDareStage'
@@ -12,52 +13,39 @@ import { useCountdown } from '@/hooks/useMisc'
 import { usePrefs } from '@/contexts/PrefsContext'
 import { playSound } from '@/utils/sound'
 import { engineHasScores } from '@/utils/room'
+import { guideFor, instructionFor, phaseIndex, pointsLabel } from '@/utils/guide'
 
 const titleCase = (s = '') => s.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-
-function roleLabel(d) {
-  const { game, round } = d
-  switch (game.engine) {
-    case 'match_choice':
-      return 'Choose secretly. You reveal together.'
-    case 'trivia':
-      return 'Pick the right answer'
-    case 'open_share':
-      return 'Answer honestly. You reveal together.'
-    case 'compare_judge':
-      return 'Write what you remember'
-    case 'profile_quiz':
-      return 'Pick what feels most true for you'
-    case 'guess_subject':
-      return d.subject ? `Question for ${d.subject.display_name}` : ''
-    default:
-      return round?.question?.category ? titleCase(round.question.category) : ''
-  }
-}
 
 function QuestionCard({ d, forPlayer }) {
   const { showHints } = usePrefs()
   const { round, game } = d
   const q = round.question
   const guessing = game.engine === 'guess_subject' && forPlayer && forPlayer.id !== round.subject_player_id
+  const starring = game.engine === 'guess_subject' && forPlayer && forPlayer.id === round.subject_player_id
+  const points = engineHasScores(game.engine) ? pointsLabel(game.engine, q.points) : null
   return (
     <motion.div
       key={round.id}
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      className="relative overflow-hidden rounded-4xl bg-white p-6 text-center shadow-card sm:p-8"
+      className="relative overflow-hidden rounded-4xl bg-white p-5 text-center shadow-card sm:p-7"
     >
       <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary-100/60" aria-hidden />
       <div className="relative">
         <div className="mb-3 flex flex-wrap items-center justify-center gap-1.5">
           {q.category && game.engine !== 'profile_quiz' && <Badge tone="purple">{titleCase(q.category)}</Badge>}
           {q.is_custom && <Badge tone="pink">💜 Yours</Badge>}
-          {engineHasScores(game.engine) && q.points > 0 && <Badge tone="amber">+{q.points} pts</Badge>}
+          {starring && <Badge tone="pink">⭐ About you</Badge>}
+          {guessing && <Badge tone="purple">🔎 Your guess</Badge>}
+          {points && <Badge tone="amber">{points}</Badge>}
         </div>
-        <p className="text-xs font-extrabold uppercase tracking-widest text-primary-600">
-          {guessing ? `Guess ${d.subject?.display_name}'s answer` : roleLabel(d)}
-        </p>
-        <h2 className="mt-3 text-2xl leading-snug sm:text-3xl">{q.prompt}</h2>
+        {game.engine === 'guess_subject' && (
+          <p className="text-xs font-extrabold uppercase tracking-widest text-primary-600">
+            {guessing ? `Guess ${d.subject?.display_name}'s answer` : `Question for ${d.subject?.display_name}`}
+          </p>
+        )}
+        <h2 className="mt-2 text-xl leading-snug sm:text-3xl">{q.prompt}</h2>
         {q.hint && showHints && <p className="mt-2 text-sm font-semibold italic text-ink-soft"><span aria-hidden>💡 </span><span className="sr-only">Tip: </span>{q.hint}</p>}
         {game.engine === 'guess_subject' && (
           <p className="mt-2 text-sm font-semibold text-ink-soft">
@@ -84,17 +72,15 @@ function AnswerPhase({ d, rt }) {
   // Waiting: this device has nothing left to answer
   if (!current) {
     return (
-      <div className="space-y-3" aria-live="polite">
+      <div className="space-y-3">
+        <NowBanner instruction={instructionFor(d, null)} />
         <QuestionCard d={d} />
         <div className="grid gap-3 sm:grid-cols-2">
           {d.players.map((p) => (
             <SealedAnswer key={p.id} name={d.myIds.has(p.id) && !d.together ? 'You' : p.display_name} done={d.answered.has(p.id)} />
           ))}
         </div>
-        <p className="flex items-center justify-center gap-2 text-center text-sm font-semibold text-ink-soft">
-          <Hourglass className="h-4 w-4 animate-pulse" aria-hidden />
-          {d.together ? 'Revealing…' : `Waiting for ${d.partner?.display_name ?? 'your partner'}… answers stay hidden until you've both locked in.`}
-        </p>
+        {!d.together && <p className="text-center text-xs font-bold text-ink-soft">Tip: send a chat message or a reaction while you wait.</p>}
       </div>
     )
   }
@@ -103,11 +89,8 @@ function AnswerPhase({ d, rt }) {
   if (d.waitingForSubject && !d.together && current.id !== round.subject_player_id) {
     return (
       <div className="space-y-4">
+        <NowBanner instruction={instructionFor(d, current)} player={d.subject} />
         <QuestionCard d={d} forPlayer={current} />
-        <p className="flex items-center justify-center gap-2 rounded-3xl bg-white p-5 text-center font-semibold text-ink-soft shadow-soft" role="status">
-          <Hourglass className="h-5 w-5 animate-pulse" aria-hidden />
-          Waiting for {d.subject?.display_name} to answer first…
-        </p>
       </div>
     )
   }
@@ -119,19 +102,15 @@ function AnswerPhase({ d, rt }) {
       <PassPhone
         player={current}
         onContinue={() => setAck(key)}
-        hint={game.engine === 'guess_subject' ? (isSubject ? 'This question is about you.' : `Guess what ${d.subject?.display_name} answered.`) : 'Your answer stays secret until the reveal.'}
+        hint={game.engine === 'guess_subject' ? (isSubject ? 'This question is about you. Tell the truth.' : `Next you guess what ${d.subject?.display_name} said.`) : 'Your turn is secret until the reveal.'}
       />
     )
   }
 
   const isChoice = round.question.type === 'choice'
   return (
-    <div className="space-y-5">
-      {d.together && (
-        <p className="text-center text-sm font-extrabold text-primary-700">
-          {current.display_name}, it's your turn 🤫
-        </p>
-      )}
+    <div className="space-y-4">
+      <NowBanner instruction={instructionFor(d, current)} player={d.together ? current : null} />
       <QuestionCard d={d} forPlayer={current} />
       {isChoice ? (
         <ChoiceAnswer options={round.question.options} busy={busy} onSubmit={submit} />
@@ -140,7 +119,7 @@ function AnswerPhase({ d, rt }) {
           busy={busy}
           onSubmit={submit}
           label="Your answer"
-          placeholder={game.engine === 'guess_subject' && current.id !== round.subject_player_id ? `What do you think ${d.subject?.display_name} said?` : 'Write your answer…'}
+          placeholder={game.engine === 'guess_subject' && current.id !== round.subject_player_id ? `What do you think ${d.subject?.display_name} said?` : game.engine === 'compare_judge' ? 'What do you remember?' : 'Write your answer…'}
         />
       )}
     </div>
@@ -206,7 +185,7 @@ export default function RoundStage({ d, rt }) {
           <div className="flex items-center gap-1">
             {round.question && <ReportButton questionId={round.question.id} />}
             {showSkip && (
-              <Button variant="ghost" size="sm" icon={SkipForward} loading={busy} onClick={() => actions.skip(round.id)} className="!min-h-8 text-ink-soft">
+              <Button variant="ghost" size="sm" icon={SkipForward} loading={busy} onClick={() => actions.skip(round.id)} className="!min-h-8 text-ink-soft" title="Skips this one for both of you. No points change.">
                 Skip, no penalty
               </Button>
             )}
@@ -214,6 +193,8 @@ export default function RoundStage({ d, rt }) {
         </div>
         <ProgressBar value={room.current_round - (round.status === 'active' || round.status === 'awaiting_pick' ? 1 : 0)} max={room.total_rounds} label="Game progress" />
       </div>
+
+      <RoundSteps phases={guideFor(game)?.phases} current={phaseIndex(d)} />
 
       <div className="flex items-center gap-3">
         <div className="flex-1">

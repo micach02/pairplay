@@ -9,6 +9,7 @@ import RoundStage from '@/components/multiplayer/RoundStage'
 import ResultsView from '@/components/games/ResultsView'
 import { ConnectionBadge, FloatingReactions, ReactionBar } from '@/components/multiplayer/RoomChrome'
 import RoomChat, { ChatButton } from '@/components/multiplayer/RoomChat'
+import { HelpButton, HowToPlaySheet } from '@/components/multiplayer/Guide'
 import { useRoom } from '@/hooks/useRoom'
 import { useRoomChat } from '@/hooks/useRoomChat'
 import { useAuth } from '@/contexts/AuthContext'
@@ -73,6 +74,7 @@ function RoomView({ roomId }) {
   const { d, state, loading, fatal, connection, onlineIds, reactions } = rt
   const { user } = useAuth()
   const [chatOpen, setChatOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   // chat is for two devices: not for Together mode (one shared phone) and not once the room is closed
   const chatOn = Boolean(d) && !d.together && !['abandoned', 'expired'].includes(d.room.status)
   const chat = useRoomChat({ roomId, userId: user?.id, tick: rt.chatTick, connection, open: chatOpen, enabled: chatOn })
@@ -124,6 +126,7 @@ function RoomView({ roomId }) {
             <span aria-hidden>{game.theme?.emoji}</span> {game.title}
           </p>
           <div className="flex items-center gap-1.5">
+            {status !== 'completed' && <HelpButton engine={game.engine} onClick={() => setHelpOpen(true)} />}
             {showChat && <ChatButton unread={chat.unread} onClick={() => setChatOpen(true)} />}
             <button
               onClick={() => update({ sound_effects: !settings.sound_effects }).catch(() => {})}
@@ -174,6 +177,7 @@ function RoomView({ roomId }) {
         />
       )}
 
+      <HowToPlaySheet d={d} open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ConfirmDialog
         open={leaving}
         onClose={() => setLeaving(false)}
