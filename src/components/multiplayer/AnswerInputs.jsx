@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Check, Send } from 'lucide-react'
 import Button from '@/components/common/Button'
@@ -89,6 +89,14 @@ export function ChoiceAnswer({ options, onSubmit, busy, lockLabel = 'Lock in my 
 export function TextAnswer({ onSubmit, busy, placeholder = 'Type your answer…', label = 'Your answer', lockLabel = 'Lock in my answer' }) {
   const [text, setText] = useState('')
   const ready = text.trim().length > 0
+  // A new question puts the cursor in the answer box, but never pulls it away from something you are already
+  // typing (for example a chat message when your partner moves on to the next question).
+  const box = useRef(null)
+  useEffect(() => {
+    const active = document.activeElement
+    if (active && /^(INPUT|TEXTAREA)$/.test(active.tagName)) return
+    box.current?.focus()
+  }, [])
   return (
     <form
       className="contents"                                   // see ChoiceAnswer: the sticky button needs the tall parent
@@ -98,6 +106,7 @@ export function TextAnswer({ onSubmit, busy, placeholder = 'Type your answer…'
       }}
     >
       <Textarea
+        ref={box}
         label={label}
         wrapperClassName="mt-4 [&>label]:sr-only"
         rows={4}
@@ -108,7 +117,6 @@ export function TextAnswer({ onSubmit, busy, placeholder = 'Type your answer…'
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && ready) onSubmit({ text: text.trim() })
         }}
-        autoFocus
         className="text-lg"
       />
       <StickyAction active={ready} className="space-y-1.5">

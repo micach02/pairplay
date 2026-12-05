@@ -103,7 +103,7 @@ export function controlsFor(together) {
     { icon: '🚩', title: 'Report', text: 'Flag a question that feels wrong, so it can be reviewed.' },
     ...(together
       ? [{ icon: '🙈', title: 'Secret turns', text: 'On one phone, the screen hides between turns so your answers stay private.' }]
-      : [{ icon: '💬', title: 'Chat and reactions', text: 'Talk with the chat button at the top, or send a quick emoji from the bar at the bottom.' }]),
+      : [{ icon: '💬', title: 'Chat and reactions', text: 'Type in the chat box while you play (at the bottom on a phone, beside the game on a computer). Tap 😊 for quick emoji reactions.' }]),
     { icon: '🚪', title: 'Leaving', text: together ? 'You can step away and come back. Ending the game closes it for good.' : 'Step out any time and rejoin with the same link. Only the host can end the game for both.' },
   ]
 }

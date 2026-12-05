@@ -9,8 +9,9 @@ const FATAL = new Set(['not_authorized', 'not_authenticated'])
  * The room's chat. The server is the source of truth (list_room_messages); a realtime change event (`tick`)
  * or a gentle poll triggers a re-fetch, and sending appends the stored row straight away.
  *
- *  - `available` is false when the database has no chat yet (migration 13 not run): the UI then hides the button.
- *  - `unread` counts partner messages newer than the last time the chat was open (remembered per room on this device).
+ *  - `available` is false when the database has no chat yet (migration 13 not run): the room then says so.
+ *  - `open` = the whole conversation is on screen (side panel or sheet); everything counts as read while it is.
+ *  - `unread` counts partner messages newer than that (remembered per room on this device). Replying also marks read.
  */
 export function useRoomChat({ roomId, userId, tick, connection, open, enabled = true }) {
   const [messages, setMessages] = useState([])
@@ -64,9 +65,10 @@ export function useRoomChat({ roomId, userId, tick, connection, open, enabled = 
     async (body) => {
       const row = await sendRoomMessage(roomId, body)
       setMessages((m) => (m.some((x) => x.id === row.id) ? m : [...m, row]))
+      setSeenAt((seen) => Math.max(seen, new Date(row.created_at).getTime()))      // you replied, so you have read up to here
       return row
     },
-    [roomId],
+    [roomId, setSeenAt],
   )
 
   const latest = messages.length ? new Date(messages[messages.length - 1].created_at).getTime() : 0

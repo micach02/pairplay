@@ -123,7 +123,7 @@ export function CountdownRing({ seconds, total }) {
 
 const EMOJIS = ['❤️', '😂', '😮', '🔥', '👏', '🥰']
 
-export function ReactionBar({ onReact, disabled }) {
+export function ReactionBar({ onReact, disabled, compact = false }) {
   const [cool, setCool] = useState(false)
   return (
     <div className="flex items-center justify-center gap-1.5" role="group" aria-label="Send a reaction">
@@ -137,7 +137,7 @@ export function ReactionBar({ onReact, disabled }) {
             setTimeout(() => setCool(false), 350)
           }}
           aria-label={`Send ${e}`}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl shadow-soft transition-transform hover:scale-110 active:scale-90 disabled:opacity-50"
+          className={cn('flex items-center justify-center rounded-full bg-white shadow-soft transition-transform hover:scale-110 active:scale-90 disabled:opacity-50', compact ? 'h-9 w-9 text-lg' : 'h-11 w-11 text-xl')}
         >
           {e}
         </button>
