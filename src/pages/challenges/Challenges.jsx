@@ -112,7 +112,7 @@ function ChallengeCard({ c, featured, onComplete, onDelete }) {
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-2xl shadow-soft" aria-hidden>{KIND_ICON[c.kind] ?? '🎯'}</span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge tone={KIND_TONE[c.kind] ?? 'gray'}>{featured && (c.kind === 'daily' || c.kind === 'weekly') ? `Today's ${KIND_LABEL[c.kind].toLowerCase()}` : KIND_LABEL[c.kind]}</Badge>
+            <Badge tone={KIND_TONE[c.kind] ?? 'gray'}>{(featured && { daily: "Today's daily", weekly: "This week's challenge" }[c.kind]) || KIND_LABEL[c.kind]}</Badge>
             <Badge tone="amber">+{c.points} pts</Badge>
             {c.is_custom && <Badge tone="pink">💜 Yours</Badge>}
           </div>
@@ -248,11 +248,16 @@ function ChallengesContent() {
             {daily ? <ChallengeCard c={daily} featured onComplete={setCompleting} /> : <EmptyState emoji="🌤️" title="No daily challenge" />}
             {weekly ? <ChallengeCard c={weekly} featured onComplete={setCompleting} /> : <EmptyState emoji="📅" title="No weekly challenge" />}
           </div>
+          {d?.pool && (
+            <p className="text-center text-xs font-semibold text-ink-soft" data-testid="rotation-note">
+              A fresh one every day and every week: {d.pool.daily} daily and {d.pool.weekly} weekly challenges take turns, and none comes round again until the whole list has been used.
+            </p>
+          )}
         </div>
       ) : tab === 'all' ? (
         <>
           <div className="max-w-xs">
-            <Select label="Show" value={kind} onChange={(e) => setKind(e.target.value)} options={[{ value: 'all', label: 'All kinds' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'anytime', label: 'Anytime' }, ...(d?.occasion ? [{ value: d.occasion.kind, label: KIND_LABEL[d.occasion.kind] }] : [])]} />
+            <Select label="Show" value={kind} onChange={(e) => setKind(e.target.value)} options={[{ value: 'all', label: 'All kinds' }, { value: 'daily', label: "Today's daily" }, { value: 'weekly', label: "This week's challenge" }, { value: 'anytime', label: 'Anytime' }, ...(d?.occasion ? [{ value: d.occasion.kind, label: KIND_LABEL[d.occasion.kind] }] : [])]} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {list.map((c) => <ChallengeCard key={c.id} c={c} onComplete={setCompleting} onDelete={setToDelete} />)}

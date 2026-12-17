@@ -10,7 +10,10 @@ export default async function coupleSpaceScenarios({ backend, PORT, openDevice, 
   const inv = await ona.c.rpc('create_invitation')
   await paz.c.rpc('accept_invitation', { p_code: inv.code })
   const cid = (await db.query(`select couple_id from pairplay.couple_members where user_id = $1`, [ona.id])).rows[0].couple_id
-  await db.query(`update pairplay.couples set anniversary = (current_date - interval '14 months 3 days')::date where id = $1`, [cid])
+  // the page counts from the visitor's local date; the database's current_date is UTC, a different day for part of the night
+  const now = new Date()
+  const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  await db.query(`update pairplay.couples set anniversary = ($2::date - interval '14 months 3 days')::date where id = $1`, [cid, localToday])
   const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth > 391)
   const bucketText = (page) => page.$eval('[aria-label="Our bucket list"]', (el) => el.innerText)
   const waitIn = async (page, sel, text, timeout = 15000) => {

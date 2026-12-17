@@ -29,6 +29,7 @@ const MESSAGES = {
   invalid_answer: 'Please write an answer (up to 500 characters).',
   invalid_option: "That option isn't part of this question.",
   invalid_note: 'Notes need 1–5,000 characters.',
+  not_featured: "That challenge isn't on today's list. Open the Today tab to see what is on.",
   not_revealed: 'Reactions open once you have both answered.',
   invalid_reaction: "That reaction isn't available.",
   answer_first: "Answer today's question first.",

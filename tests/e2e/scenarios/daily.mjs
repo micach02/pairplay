@@ -157,4 +157,34 @@ export default async function dailyScenarios({ backend, PORT, openDevice, wait, 
     await shot(M, '103-daily-mobile')
     await M.ctx.close()
   })
+
+  await scenario('Challenges: the list shows what is on today (not the whole pool) and explains the rotation', async () => {
+    const kim = await backend.user('Kim')
+    const lou = await backend.user('Lou')
+    await pair(kim, lou, 'Kim & Lou')
+    const count = async (kind) => (await db.query(`select count(*)::int n from pairplay.challenges where kind = $1 and couple_id is null and is_active`, [kind])).rows[0].n
+    const [daily, weekly, anytime] = [await count('daily'), await count('weekly'), await count('anytime')]
+    if (daily < 90 || weekly < 52) throw new Error(`the pools are too small to rotate for long: ${daily} daily, ${weekly} weekly`)
+
+    const K = await openDevice(kim, { name: 'Kim-challenges' })
+    await K.page.goto(`${base}/challenges`)
+    await wait(K.page, "Today's daily")
+    await K.page.waitForSelector('[data-testid="rotation-note"]')
+    const note = await K.page.$eval('[data-testid="rotation-note"]', (e) => e.innerText)
+    if (!note.includes(`${daily} daily and ${weekly} weekly`)) throw new Error('the rotation note does not match the pools: ' + note)
+    await shot(K, '104-challenges-rotation')
+
+    // the "All" tab holds today's picks and the anytime menu, not a hundred cards
+    const tab = (name) => K.page.evaluate((n) => [...document.querySelectorAll('[role="tab"]')].find((t) => new RegExp('^' + n, 'i').test(t.innerText.trim())).click(), name)
+    await tab('All')
+    await K.page.waitForSelector('main h3')
+    await sleep(500)
+    const cards = await K.page.$$eval('main h3', (h) => h.length)
+    if (cards !== anytime + 2) throw new Error(`expected ${anytime + 2} cards (today's daily, this week's weekly and ${anytime} anytime), got ${cards}`)
+    await K.page.select('select', 'daily')
+    await sleep(300)
+    const dailyCards = await K.page.$$eval('main h3', (h) => h.length)
+    if (dailyCards !== 1) throw new Error(`the daily filter should show only today's challenge, got ${dailyCards}`)
+    await K.ctx.close()
+  })
 }

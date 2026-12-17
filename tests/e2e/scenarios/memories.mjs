@@ -150,8 +150,11 @@ export default async function memoryScenarios({ backend, PORT, openDevice, wait,
         [cid, by, `${cid}/${crypto.randomUUID()}.png`, caption, date, album])
     }
     // one from exactly a year ago, for "On this day"
-    await backend.db.query(`insert into pairplay.memories (couple_id, uploaded_by, storage_path, caption, memory_date) values ($1, $2, $3, 'A year ago today', (current_date - interval '1 year')::date)`,
-      [cid, tess.id, `${cid}/${crypto.randomUUID()}.png`])
+    // ("today" is the visitor's local date, as on the page; the database's current_date is UTC, a different day for part of the night)
+    const now = new Date()
+    const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    await backend.db.query(`insert into pairplay.memories (couple_id, uploaded_by, storage_path, caption, memory_date) values ($1, $2, $3, 'A year ago today', ($4::date - interval '1 year')::date)`,
+      [cid, tess.id, `${cid}/${crypto.randomUUID()}.png`, localToday])
   }
   const count = async () => (await backend.db.query(`select count(*)::int n from pairplay.memories`)).rows[0].n
   const dialogButton = (page, test) => page.evaluate((src) => {

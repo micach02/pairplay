@@ -127,11 +127,13 @@ describe('monthsary and anniversary challenges', () => {
     ids = { monthsary: await pick('monthsary'), anniversary: await pick('anniversary') }
   })
 
-  it('ships 6 monthsary and 6 anniversary challenges, and the migration is idempotent', async () => {
+  it('ships a pool of monthsary and anniversary challenges, and the migrations are idempotent', async () => {
     const count = () => db.query(`select kind, count(*)::int n from pairplay.challenges where kind in ('monthsary','anniversary') group by kind order by kind`).then((r) => r.rows)
-    expect(await count()).toEqual([{ kind: 'anniversary', n: 6 }, { kind: 'monthsary', n: 6 }])
-    await db.exec(fs.readFileSync(path.resolve(import.meta.dirname, '../../supabase/migrations/20240101000009_partner_gating_and_occasions.sql'), 'utf8'))
-    expect(await count()).toEqual([{ kind: 'anniversary', n: 6 }, { kind: 'monthsary', n: 6 }])
+    expect(await count()).toEqual([{ kind: 'anniversary', n: 16 }, { kind: 'monthsary', n: 24 }])      // 6 + 6 from migration 9, the rest from migration 17
+    const migration = (n) => fs.readFileSync(path.resolve(import.meta.dirname, `../../supabase/migrations/${n}.sql`), 'utf8')
+    // migration 9 re-installs the older challenge functions, so re-apply the ones that replaced them (11, then 17)
+    for (const n of ['20240101000009_partner_gating_and_occasions', '20240101000011_longer_messages', '20240101000017_more_content_and_rotation']) await db.exec(migration(n))
+    expect(await count()).toEqual([{ kind: 'anniversary', n: 16 }, { kind: 'monthsary', n: 24 }])
   })
 
   it('without an anniversary date there is no occasion and the special challenges are hidden', async () => {
@@ -168,6 +170,7 @@ describe('monthsary and anniversary challenges', () => {
     await setAnniv(await shiftMonths(t, 4))                        // monthsary is today (or within a day if the month is shorter)
     const s0 = await alice.rpc('get_challenges_state')
     expect(s0.occasion).toMatchObject({ kind: 'monthsary', n: 4, active: true })
+    ids.monthsary = s0.challenges.find((c) => c.kind === 'monthsary').id                  // one of the six on show this month
     expect(s0.challenges.find((c) => c.id === ids.monthsary)).toMatchObject({ locked: false, my_done: false })
 
     expect(await alice.rpc('complete_challenge', { p_challenge_id: ids.monthsary, p_note: 'we did it' })).toMatchObject({ status: 'completed' })
@@ -196,6 +199,7 @@ describe('monthsary and anniversary challenges', () => {
   it('anniversary challenges complete on the day and use a yearly period key', async () => {
     const t = await today(db)
     await setAnniv(await shiftMonths(t, 24))
+    ids.anniversary = (await alice.rpc('get_challenges_state')).challenges.find((c) => c.kind === 'anniversary').id      // one of the six on show this year
     expect(await alice.rpc('complete_challenge', { p_challenge_id: ids.anniversary })).toMatchObject({ status: 'completed' })
     const [{ period_key }] = (await db.query(`select period_key from pairplay.challenge_completions where challenge_id = $1`, [ids.anniversary])).rows
     expect(period_key).toMatch(/^A\d{4}$/)
